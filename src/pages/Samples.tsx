@@ -21,7 +21,6 @@ import { SAMPLE_LIBRARY, SAMPLE_CATEGORIES, BASE_SAMPLE_COUNT, TOTAL_SAMPLE_COUN
 import type { SampleEntry } from '../data/sample-library'
 import { ENGINE_COLORS } from '../lib/constants'
 import { useInlinePlayer } from '../lib/useInlinePlayer'
-import { Play, Square } from 'lucide-react'
 import type { EngineType } from '../types/engine'
 
 /* ── Category i18n mapping — raw names to translation keys ── */
@@ -78,98 +77,25 @@ function SampleCard({
   const navigate = useNavigate()
 
   return (
-    <article
-      style={{
-        backgroundColor: 'var(--color-bg-alt)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-md)',
-        padding: 'var(--space-6)',
-        transition: 'var(--transition-fast)',
-        cursor: 'default',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = 'var(--color-strudel)'
-        e.currentTarget.style.boxShadow = 'var(--shadow-glow-strudel)'
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = 'var(--color-border)'
-        e.currentTarget.style.boxShadow = 'none'
-      }}
-    >
-      {/* Sample name */}
-      <h3
-        style={{
-          fontSize: 'var(--font-size-sm)',
-          fontWeight: 'var(--font-weight-bold)',
-          fontFamily: 'var(--font-family-mono)',
-          color: 'var(--color-primary)',
-          margin: 0,
-          marginBottom: 'var(--space-2)',
-        }}
-      >
-        {sample.name}
-      </h3>
-
-      {/* Description */}
-      <p
-        style={{
-          fontSize: 'var(--font-size-xs)',
-          color: 'var(--color-text-secondary)',
-          margin: 0,
-          marginBottom: 'var(--space-3)',
-          lineHeight: 'var(--line-height-base)',
-        }}
-      >
-        {sample.description}
-      </p>
-
-      {/* Meta row: translated category + variation count */}
-      <div
-        className="flex items-center justify-between"
-        style={{ marginBottom: 'var(--space-3)' }}
-      >
-        <span
-          style={{
-            fontSize: 'var(--font-size-xs)',
-            color: 'var(--color-text-muted)',
-            backgroundColor: 'var(--color-bg-elevated)',
-            padding: 'var(--space-1) var(--space-3)',
-            borderRadius: 'var(--radius-full)',
-          }}
-        >
-          {translatedCategory}
-        </span>
+    <article className="sc">
+      <h3>{sample.name}</h3>
+      <p>{sample.description}</p>
+      <div className="sc-m">
+        <span className="sc-cat">{translatedCategory}</span>
         {!sample.isVariation && sample.variations > 1 && (
-          <span
-            style={{
-              fontSize: 'var(--font-size-xs)',
-              color: 'var(--color-text-muted)',
-            }}
-          >
+          <span className="sc-v">
             {sample.variations} {t('samples.variations')}
           </span>
         )}
       </div>
-
-      {/* Tags */}
       {sample.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1" style={{ marginBottom: 'var(--space-2)' }}>
+        <div className="sc-ts">
           {sample.tags.slice(0, 5).map((tag) => (
-            <span key={tag} style={{
-              fontSize: 'var(--font-size-xs)',
-              color: 'var(--color-text-muted)',
-              backgroundColor: 'var(--color-bg)',
-              padding: 'var(--space-1) var(--space-2)',
-              borderRadius: 'var(--radius-sm)',
-            }}>
-              {tag}
-            </span>
+            <span key={tag} className="sc-t">{tag}</span>
           ))}
         </div>
       )}
-
-      {/* Quick patterns with inline play */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', marginBottom: 'var(--space-3)' }}>
+      <div className="sc-l">
         {[
           sample.example,
           `s("${sample.name}*4").gain(0.6)`,
@@ -178,31 +104,18 @@ function SampleCard({
           const patternId = `${sample.name}-${i}`
           const isPlaying = playingId === patternId
           return (
-            <div key={i} className="flex items-center gap-1">
-              {/* Play/Stop button */}
+            <div key={i} className="sc-r">
               <button
                 type="button"
+                className="sc-p"
+                data-on={isPlaying ? '1' : undefined}
                 onClick={(e) => { e.stopPropagation(); onPlay(patternId, code!) }}
                 aria-label={isPlaying ? 'Stop' : 'Play'}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 'var(--space-10)',
-                  height: 'var(--space-10)',
-                  borderRadius: 'var(--radius-full)',
-                  border: 'none',
-                  backgroundColor: isPlaying ? 'var(--color-primary)' : 'var(--color-bg)',
-                  color: isPlaying ? 'var(--color-bg)' : 'var(--color-primary)',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                {isPlaying ? <Square size={10} /> : <Play size={10} />}
-              </button>
-              {/* Code — click to open in editor */}
+              />
               <button
                 type="button"
+                className="sc-c"
+                data-on={isPlaying ? '1' : undefined}
                 onClick={() =>
                   navigate('/editor', {
                     state: {
@@ -214,23 +127,6 @@ function SampleCard({
                     },
                   })
                 }
-                style={{
-                  flex: 1,
-                  fontSize: 'var(--font-size-xs)',
-                  fontFamily: 'var(--font-family-mono)',
-                  color: isPlaying ? 'var(--color-text)' : 'var(--color-text-secondary)',
-                  backgroundColor: 'var(--color-bg)',
-                  padding: 'var(--space-2) var(--space-3)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: isPlaying ? '1px solid var(--color-primary)' : '1px solid transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  transition: 'var(--transition-fast)',
-                }}
-                title={`Open in editor: ${code}`}
               >
                 {code}
               </button>

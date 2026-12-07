@@ -146,9 +146,12 @@ function EngineNode({ data }: NodeProps) {
           </button>
           {paramsExpanded && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', marginTop: 'var(--space-xs)' }}>
-              {paramEntries.map(([key, param]) => (
+              {paramEntries.map(([key, param]) => {
+                const inputId = `node-${(nodeData.blockId ?? nodeData.label).replace(/[^a-zA-Z0-9_-]/g, '_')}-${key}`
+                return (
                 <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-xs)' }}>
                   <label
+                    htmlFor={inputId}
                     style={{
                       fontSize: 'var(--font-size-xs)',
                       color: 'var(--color-text-muted)',
@@ -159,6 +162,7 @@ function EngineNode({ data }: NodeProps) {
                     {param.label || key}
                   </label>
                   <input
+                    id={inputId}
                     type="range"
                     aria-label={param.label || key}
                     min={param.min}
@@ -173,7 +177,9 @@ function EngineNode({ data }: NodeProps) {
                     }}
                     style={{ flex: 1, minWidth: 0 }}
                   />
-                  <span
+                  <output
+                    htmlFor={inputId}
+                    aria-live="polite"
                     style={{
                       fontSize: 'var(--font-size-xs)',
                       color: 'var(--color-text-muted)',
@@ -182,9 +188,10 @@ function EngineNode({ data }: NodeProps) {
                     }}
                   >
                     {param.value}
-                  </span>
+                  </output>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

@@ -22,7 +22,7 @@ import { ENGINE_COLORS } from '../lib/constants'
 import { usePageMeta } from '../lib/usePageMeta'
 import { useScrollablePage } from '../lib/useScrollablePage'
 import { useInlinePlayer } from '../lib/useInlinePlayer'
-import { Play, Square, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { EngineType } from '../types/engine'
 
 /* ── Static maps ─────────────────────────────────────────── */
@@ -117,162 +117,45 @@ function ExampleCard({
     : example.category
 
   return (
-    <article
-      style={{
-        backgroundColor: 'var(--color-bg-alt)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-md)',
-        padding: 'var(--space-6)',
-        transition: 'var(--transition-fast)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = ENGINE_COLORS[example.engine]
-        e.currentTarget.style.boxShadow = `0 0 12px ${ENGINE_COLORS[example.engine]}22`
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = 'var(--color-border)'
-        e.currentTarget.style.boxShadow = 'none'
-      }}
-    >
-      {/* Top row: name + engine dot */}
-      <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-        <h3
-          style={{
-            fontSize: 'var(--font-size-sm)',
-            fontWeight: 'var(--font-weight-bold)',
-            color: 'var(--color-text)',
-            margin: 0,
-          }}
-        >
-          {example.name}
-        </h3>
-        {/* Engine color dot + label */}
-        <span
-          className="flex items-center gap-1"
-          aria-label={`Engine: ${example.engine}`}
-          style={{ fontSize: '10px', color: 'var(--color-text-muted)', flexShrink: 0 }}
-        >
-          <span style={{
-            display: 'inline-block',
-            width: '8px',
-            height: '8px',
-            borderRadius: 'var(--radius-full)',
-            backgroundColor: ENGINE_COLORS[example.engine],
-          }} />
+    <article className="ec" data-engine={example.engine} data-diff={example.difficulty}>
+      <div className="ec-top">
+        <h3>{example.name}</h3>
+        <span className="ec-eng" aria-label={`Engine: ${example.engine}`}>
+          <span className="ec-dot" />
           {example.engine === 'strudel' ? 'Strudel' : example.engine === 'tonejs' ? 'Tone.js' : 'WebAudio'}
         </span>
       </div>
-
-      {/* Description */}
-      <p
-        style={{
-          fontSize: 'var(--font-size-xs)',
-          color: 'var(--color-text-secondary)',
-          margin: 0,
-          marginBottom: 'var(--space-3)',
-          lineHeight: 'var(--line-height-base)',
-          flex: 1,
-        }}
-      >
-        {example.description}
-      </p>
-
-      {/* Meta row: translated category + difficulty badge */}
-      <div
-        className="flex items-center justify-between"
-        style={{ marginBottom: 'var(--space-3)' }}
-      >
-        <span
-          style={{
-            fontSize: 'var(--font-size-xs)',
-            color: 'var(--color-text-muted)',
-            backgroundColor: 'var(--color-bg-elevated)',
-            padding: 'var(--space-1) var(--space-3)',
-            borderRadius: 'var(--radius-full)',
-          }}
-        >
-          {categoryLabel}
-        </span>
-        <span
-          style={{
-            fontSize: 'var(--font-size-xs)',
-            color: DIFFICULTY_COLORS[example.difficulty],
-            fontWeight: 'var(--font-weight-medium)',
-          }}
-        >
-          {t(`examples.${example.difficulty}`)}
-        </span>
+      <p className="ec-desc">{example.description}</p>
+      <div className="ec-m">
+        <span className="ec-cat">{categoryLabel}</span>
+        <span className="ec-diff">{t(`examples.${example.difficulty}`)}</span>
       </div>
-
-      {/* Sounds used in this pattern */}
       {sounds.length > 0 && (
-        <div className="flex flex-wrap gap-1" style={{ marginBottom: 'var(--space-3)' }}>
+        <div className="ec-ss">
           {sounds.map((s) => (
-            <span
-              key={s}
-              style={{
-                fontSize: '10px',
-                fontFamily: 'var(--font-family-mono)',
-                color: ENGINE_COLORS[example.engine],
-                backgroundColor: 'var(--color-bg)',
-                padding: '1px var(--space-2)',
-                borderRadius: 'var(--radius-sm)',
-                border: `1px solid ${ENGINE_COLORS[example.engine]}33`,
-              }}
-            >
-              {s}
-            </span>
+            <span key={s} className="ec-s">{s}</span>
           ))}
         </div>
       )}
-
-      {/* Code preview — first 3 lines */}
-      <pre
-        style={{
-          fontSize: 'var(--font-size-xs)',
-          fontFamily: 'var(--font-family-mono)',
-          color: 'var(--color-text-secondary)',
-          backgroundColor: 'var(--color-bg)',
-          padding: 'var(--space-3)',
-          borderRadius: 'var(--radius-sm)',
-          marginBottom: 'var(--space-3)',
-          overflow: 'hidden',
-          maxHeight: '72px',
-          lineHeight: 'var(--line-height-base)',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-all',
-        }}
-      >
+      <pre className="ec-pre">
         {example.code.split('\n').slice(0, 3).join('\n')}
         {example.code.split('\n').length > 3 ? '\n...' : ''}
       </pre>
-
-      {/* Play + Edit buttons */}
-      <div className="flex items-center gap-2">
+      <div className="ec-act">
         <button
           type="button"
+          className="ec-p"
+          data-on={isPlaying ? '1' : undefined}
           onClick={(e) => { e.stopPropagation(); onPlay(example.id, example.code, example.engine); }}
           aria-label={isPlaying ? 'Stop' : 'Play'}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 'var(--space-12)',
-            height: 'var(--space-12)',
-            borderRadius: 'var(--radius-full)',
-            border: 'none',
-            backgroundColor: isPlaying ? ENGINE_COLORS[example.engine] : 'var(--color-bg)',
-            color: isPlaying ? 'var(--color-bg)' : ENGINE_COLORS[example.engine],
-            cursor: 'pointer',
-            transition: 'var(--transition-fast)',
-          }}
         >
-          {isPlaying ? <Square size={12} /> : <Play size={12} />}
+          <svg className="ic-md" aria-hidden="true">
+            <use href={isPlaying ? '#ic-s' : '#ic-p'} />
+          </svg>
         </button>
         <button
           type="button"
+          className="ec-ed"
           onClick={() =>
             navigate('/editor', {
               state: {
@@ -284,17 +167,6 @@ function ExampleCard({
               },
             })
           }
-          style={{
-            padding: 'var(--space-2) var(--space-4)',
-            backgroundColor: 'var(--color-primary)',
-            color: 'var(--color-bg)',
-            fontSize: 'var(--font-size-xs)',
-            fontWeight: 'var(--font-weight-bold)',
-            borderRadius: 'var(--radius-md)',
-            border: 'none',
-            cursor: 'pointer',
-            transition: 'var(--transition-fast)',
-          }}
         >
           {t('examples.tryInEditor')}
         </button>
@@ -799,6 +671,18 @@ function Examples() {
           </div>
         </div>
       </section>
+
+      {/* Shared inline SVG sprite for card play/stop icons */}
+      <svg aria-hidden="true" style={{ display: 'none' }}>
+        <defs>
+          <symbol id="ic-p" viewBox="0 0 24 24">
+            <polygon points="6 3 20 12 6 21 6 3" />
+          </symbol>
+          <symbol id="ic-s" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </symbol>
+        </defs>
+      </svg>
 
       {/* --- Example card grid --- */}
       <section

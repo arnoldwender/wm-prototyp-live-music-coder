@@ -42,7 +42,7 @@ const STRUDEL_COMPLETIONS: CompletionItem[] = [
   { label: 'sustain', type: 'function', detail: 'completions.strudel.sustain', apply: '.sustain(0.5)' },
   /* ── Interactive controls ────────────────────────────── */
   /* slider(value, min, max, step) — transpiler rewrites to sliderWithID()
-   * creating a draggable <input type="range"> inline in the editor */
+   * creating a draggable range slider inline in the editor */
   { label: 'slider', type: 'function', detail: 'Inline slider widget — drag to change value in real time', apply: 'slider(0.5, 0, 1, 0.01)' },
   { label: 'slider_gain', type: 'keyword', detail: 'Slider controlling gain (0–1)', apply: 'slider(0.5, 0, 1, 0.01)' },
   { label: 'slider_filter', type: 'keyword', detail: 'Slider controlling filter cutoff (100–5000 Hz)', apply: 'slider(1000, 100, 5000, 10)' },
