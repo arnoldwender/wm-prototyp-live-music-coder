@@ -10,7 +10,9 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Play } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { Button, Icon, WaveformBackground } from '../atoms'
+import Button from '../atoms/Button'
+import Icon from '../atoms/Icon'
+import { WaveformBackground } from '../atoms/WaveformBackground'
 import { useIsClient } from '../../lib/useIsClient'
 
 /** Inline keyframes for the CTA pulse glow */

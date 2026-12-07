@@ -27,7 +27,7 @@ Files marked with `SPDX-License-Identifier: MIT` may be extracted and used under
 | Parser/Codegen | `src/lib/parser/`, `src/lib/codegen/` | Code-to-graph and graph-to-code |
 | Audio Visualizers (non-Strudel) | `src/lib/visualizers/waveform.ts`, `spectrum.ts`, `timeline.ts`, `colors.ts`, `midi-utils.ts` | Canvas 2D waveform, spectrum, timeline, color palette, MIDI utilities |
 | Local & URL Persistence | `src/lib/persistence/local.ts`, `graph-layout.ts`, `url.ts` | IndexedDB storage, node graph coordinates, and `lz-string` URL sharing |
-| State Management | `src/lib/store.ts`, `src/lib/history.ts` | Zustand store, undo/redo |
+| State Management | `src/lib/store.ts` | Zustand store |
 | UI Components (non-Strudel) | `src/components/atoms/`, `src/components/molecules/`, `src/components/organisms/` *(except Strudel-coupled organisms listed below)* | Reusable React UI components |
 | Layouts | `src/layouts/` | Editor layout |
 | Pages | `src/pages/` | Landing, Editor, EditorPage, Docs, Samples, Examples, Sessions, SessionPiece, Changelog, Blog, BlogPost, Legal |
@@ -47,7 +47,7 @@ These files integrate with `@strudel/*` packages or Strudel pattern/REPL structu
 | `src/lib/audio/strudel-tap.ts` | Strudel audio analysis bridge |
 | `src/lib/audio/defaultSamples.ts` | First-party Dirt-Samples loader for Strudel |
 | `src/lib/audio/fluidSoundfonts.ts` | First-party `FluidR3_GM` (MIT) SoundFont registry & loader for Strudel |
-| `src/lib/audio/solo-mute.ts`, `layer-mute.ts` | Strudel `$:` layer solo/mute helpers |
+| `src/lib/audio/layer-mute.ts` | Strudel `$:` layer solo/mute helpers |
 | `src/lib/midi/strudel-keys.ts` | Strudel MIDI keyboard (`midikeys` / `midin`) integration |
 | `src/lib/editor/extensions.ts`, `inline-widgets.ts` | Strudel CodeMirror extensions and inline widgets |
 | `src/lib/visualizers/repl-source.ts`, `pianoroll.ts`, `punchcard.ts`, `spiral.ts`, `pitchwheel.ts` | Strudel REPL hap-driven Canvas 2D visualizers |

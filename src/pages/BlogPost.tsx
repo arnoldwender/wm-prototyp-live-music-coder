@@ -10,8 +10,8 @@ import { useTranslation } from 'react-i18next'
 import { SiteNav } from '../components/organisms/SiteNav'
 import { SiteFooter } from '../components/organisms/SiteFooter'
 import { MarkdownRenderer } from '../components/molecules/MarkdownRenderer'
-import { Badge } from '../components/atoms'
-import { NotFound } from '../components/atoms'
+import Badge from '../components/atoms/Badge'
+import NotFound from '../components/atoms/NotFound'
 import { getBlogPostBySlug } from '../data/blog-library'
 import { usePageMeta } from '../lib/usePageMeta'
 import { useScrollablePage } from '../lib/useScrollablePage'
@@ -24,7 +24,9 @@ export default function BlogPost() {
   const post = slug ? getBlogPostBySlug(slug) : undefined
 
   usePageMeta({
-    title: post ? `${post.title} — Live Music Coder` : 'Blog — Live Music Coder',
+    title: post
+      ? (post.title.includes('Live Music Coder') ? post.title : `${post.title} — Live Music Coder`)
+      : 'Blog — Live Music Coder',
     description: post?.summary ?? '',
     path: `/blog/${slug ?? ''}`,
   })

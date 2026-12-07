@@ -15,8 +15,8 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Menu, X } from 'lucide-react'
-import { Logo } from '../atoms'
-import { LanguageSwitcher } from '../molecules'
+import Logo from '../atoms/Logo'
+import LanguageSwitcher from '../molecules/LanguageSwitcher'
 
 /** Navigation entries in the order they should appear. */
 const NAV_ITEMS: {
