@@ -299,3 +299,22 @@ textarea:focus-visible {
   50% { background-position: 100% 50%; }
   100% { background-position: 0% 50%; }
 }
+
+/* ── Windows High Contrast / forced-colors support ────────────
+   Preserves button boundaries and focus rings when the OS overrides
+   author backgrounds and borders. */
+@media (forced-colors: active) {
+  button,
+  [role="button"],
+  [role="switch"],
+  select,
+  input,
+  textarea {
+    border: 1px solid ButtonText !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

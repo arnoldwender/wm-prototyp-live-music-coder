@@ -293,12 +293,15 @@ const styles: Record<string, CSSProperties> = {
     padding: '1px var(--space-xs)',
     borderRadius: 'var(--radius-sm)',
     color: 'var(--color-primary)',
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word',
   },
   link: {
     color: 'var(--color-primary)',
     textDecoration: 'underline',
     textUnderlineOffset: '2px',
     transition: 'var(--transition-fast)',
+    overflowWrap: 'anywhere',
   },
   codeBlock: {
     backgroundColor: 'color-mix(in srgb, var(--color-bg) 80%, black)',
@@ -308,6 +311,7 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 'var(--font-size-xs)',
     lineHeight: 'var(--line-height-loose)',
     margin: '0 0 var(--space-sm)',
+    maxWidth: '100%',
     overflow: 'auto',
     padding: 'var(--space-sm) var(--space-md)',
     position: 'relative',

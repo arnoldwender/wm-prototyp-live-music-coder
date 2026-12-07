@@ -703,7 +703,9 @@
     "lineNumbers": "Números de línea",
     "wordWrap": "Ajuste de línea",
     "vimMode": "Modo Vim",
-    "zenMode": "Modo Zen"
+    "zenMode": "Modo Zen",
+    "reset": "Restablecer ajustes",
+    "resetDone": "Ajustes restablecidos"
   },
   "sidePanel": {
     "toggle": "Alternar panel",
@@ -711,9 +713,12 @@
     "reference": "Referencia",
     "console": "Consola",
     "settings": "Ajustes",
+    "savedGists": "Gists guardados",
+    "midi": "MIDI",
     "searchSamples": "Buscar samples",
     "searchApi": "Buscar API",
     "audioOutputDevice": "Dispositivo de salida de audio",
+    "audioDeviceChanged": "Salida de audio actualizada",
     "closePanel": "Cerrar panel",
     "audioDefault": "Predeterminado",
     "keybindingsLabel": "Atajos de teclado",

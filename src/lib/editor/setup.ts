@@ -20,7 +20,11 @@ import type { Extension } from '@codemirror/state';
 /** Base CodeMirror extensions shared across all engine modes.
  *  Accepts an optional theme ID — when provided, uses the matching
  *  theme from themes.ts instead of the hardcoded purple default. */
-export function getBaseExtensions(themeId?: string): Extension[] {
+export function getBaseExtensions(
+  themeId?: string,
+  options?: { lineNumbers?: boolean },
+): Extension[] {
+  const showLineNumbers = options?.lineNumbers !== false;
   /* Resolve theme: use themed variant when ID is provided, else legacy default */
   let themeChrome: Extension;
   let themeHighlight: Extension;
@@ -35,8 +39,7 @@ export function getBaseExtensions(themeId?: string): Extension[] {
 
   return [
     /* Visual chrome */
-    lineNumbers(),
-    highlightActiveLineGutter(),
+    ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
     highlightSpecialChars(),
     drawSelection(),
     highlightActiveLine(),

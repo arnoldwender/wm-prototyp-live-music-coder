@@ -11,6 +11,7 @@ import type { EngineType } from '../types/engine'
 import type { PanelLayout, ProjectFile } from '../types/project'
 import { DEFAULT_BPM, MIN_BPM, MAX_BPM, DEFAULT_ENGINE, DEFAULT_LAYOUT } from './constants'
 import { safeJsonParse } from './persistence/local'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type EditorSettings } from './editor/settings'
 
 /** Toast data for achievement notifications */
 export interface ToastData {
@@ -110,11 +111,14 @@ interface AppState {
   /* Files */
   files: ProjectFile[]
 
-  /* Editor settings — synced from SettingsPanel for reactive CM6 reconfiguration */
+  /* Editor settings — synced from SettingsPanel / SidePanel for reactive CM6 reconfiguration */
+  editorSettings: EditorSettings
   editorTheme: string
   vimMode: boolean
   setEditorTheme: (id: string) => void
   setVimMode: (enabled: boolean) => void
+  updateEditorSettings: (patch: Partial<EditorSettings>) => void
+  resetEditorSettings: () => void
 
   /* Security & modal coordination */
   untrustedCodePending: boolean
@@ -199,23 +203,8 @@ interface AppState {
   }) => void
 }
 
-/** Load editor settings from localStorage for initial store hydration */
-function loadEditorSettingsForStore(): { editorTheme: string; vimMode: boolean } {
-  try {
-    const raw = localStorage.getItem('lmc-editor-settings')
-    if (raw) {
-      const parsed = safeJsonParse(raw, null)
-      if (parsed && typeof parsed === 'object') {
-        const p = parsed as Record<string, unknown>
-        return {
-          editorTheme: typeof p.themeId === 'string' ? p.themeId : 'purple',
-          vimMode: typeof p.vimMode === 'boolean' ? p.vimMode : false,
-        }
-      }
-    }
-  } catch { /* unavailable in test/SSR environments */ }
-  return { editorTheme: 'purple', vimMode: false }
-}
+/** Initial editor settings hydrated from localStorage */
+const initialEditorSettings: EditorSettings = loadSettings()
 
 /** Default file loaded on startup — Strudel demo pattern */
 const DEFAULT_FILE: ProjectFile = {
@@ -236,10 +225,50 @@ export const useAppStore = create<AppState>()((set, get) => ({
   files: [{ ...DEFAULT_FILE }],
 
   /* Editor settings — hydrated from localStorage */
-  editorTheme: loadEditorSettingsForStore().editorTheme,
-  vimMode: loadEditorSettingsForStore().vimMode,
-  setEditorTheme: (id: string) => set({ editorTheme: id }),
-  setVimMode: (enabled: boolean) => set({ vimMode: enabled }),
+  editorSettings: { ...initialEditorSettings },
+  editorTheme: initialEditorSettings.themeId,
+  vimMode: initialEditorSettings.vimMode,
+  setEditorTheme: (id: string) =>
+    set((s) => {
+      const next: EditorSettings = { ...s.editorSettings, themeId: id }
+      saveSettings(next)
+      return { editorTheme: id, editorSettings: next }
+    }),
+  setVimMode: (enabled: boolean) =>
+    set((s) => {
+      const next: EditorSettings = { ...s.editorSettings, vimMode: enabled }
+      saveSettings(next)
+      return { vimMode: enabled, editorSettings: next }
+    }),
+  updateEditorSettings: (patch: Partial<EditorSettings>) =>
+    set((s) => {
+      const rawFontSize = patch.fontSize ?? s.editorSettings.fontSize
+      const fontSize = Number.isFinite(rawFontSize)
+        ? Math.min(24, Math.max(10, Math.round(rawFontSize)))
+        : s.editorSettings.fontSize
+      const next: EditorSettings = {
+        ...s.editorSettings,
+        ...patch,
+        fontSize,
+      }
+      saveSettings(next)
+      return {
+        editorSettings: next,
+        editorTheme: next.themeId,
+        vimMode: next.vimMode,
+        zenMode: next.zenMode,
+      }
+    }),
+  resetEditorSettings: () => {
+    const next: EditorSettings = { ...DEFAULT_SETTINGS }
+    saveSettings(next)
+    set({
+      editorSettings: next,
+      editorTheme: next.themeId,
+      vimMode: next.vimMode,
+      zenMode: next.zenMode,
+    })
+  },
 
   /* Security gate & modal coordination */
   untrustedCodePending: false,
@@ -270,8 +299,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
   toggleDetailSection: (section: string) => set((s) => ({
     activeDetailSection: s.activeDetailSection === section ? null : section,
   })),
-  zenMode: false,
-  toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode })),
+  zenMode: initialEditorSettings.zenMode,
+  toggleZenMode: () =>
+    set((s) => {
+      const nextZen = !s.zenMode
+      const nextSettings: EditorSettings = { ...s.editorSettings, zenMode: nextZen }
+      saveSettings(nextSettings)
+      return { zenMode: nextZen, editorSettings: nextSettings }
+    }),
 
   /* --- Gamification initial state --- */
   pendingToast: null,

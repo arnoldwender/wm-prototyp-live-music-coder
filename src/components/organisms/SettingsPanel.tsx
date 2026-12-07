@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { EDITOR_THEMES } from '../../lib/editor/themes';
 import { useAppStore } from '../../lib/store';
-import { loadSettings, saveSettings, type EditorSettings } from '../../lib/editor/settings';
+import type { EditorSettings } from '../../lib/editor/settings';
 import { FOCUSABLE_SELECTOR } from '../../lib/focusable'
 
 /* ── Component ────────────────────────────────────────── */
@@ -24,19 +24,11 @@ interface SettingsPanelProps {
 
 export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanelProps) {
   const { t } = useTranslation();
-  const [settings, setSettings] = useState<EditorSettings>(loadSettings);
-  const setEditorTheme = useAppStore((s) => s.setEditorTheme);
-  const setVimMode = useAppStore((s) => s.setVimMode);
+  const settings = useAppStore((s) => s.editorSettings);
+  const updateEditorSettings = useAppStore((s) => s.updateEditorSettings);
+  const [statusMessage, setStatusMessage] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  /* Persist on change and sync to Zustand store for reactive CM6 reconfiguration */
-  useEffect(() => {
-    saveSettings(settings);
-    setEditorTheme(settings.themeId);
-    setVimMode(settings.vimMode);
-    onSettingsChange?.(settings);
-  }, [settings, onSettingsChange, setEditorTheme, setVimMode]);
 
   /* Focus trap entry + focus restoration on close */
   useEffect(() => {
@@ -80,7 +72,10 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
   if (!open) return null;
 
   const update = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) => {
-    setSettings((s) => ({ ...s, [key]: value }));
+    const next: EditorSettings = { ...settings, [key]: value };
+    updateEditorSettings({ [key]: value });
+    setStatusMessage(t('editor.settingsSavedAutomatically'));
+    onSettingsChange?.(next);
   };
 
   return (
@@ -153,9 +148,9 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
         <div style={{ padding: 'var(--space-4) var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
 
           {/* Theme */}
-          <SettingRow label={t('settingsModal.theme')}>
+          <SettingRow label={t('settingsModal.theme')} htmlFor="modal-setting-theme">
             <select
-              aria-label={t('settingsModal.theme')}
+              id="modal-setting-theme"
               value={settings.themeId}
               onChange={(e) => update('themeId', e.target.value)}
               style={selectStyle}
@@ -167,16 +162,16 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
           </SettingRow>
 
           {/* Font size */}
-          <SettingRow label={t('settingsModal.fontSize')}>
+          <SettingRow label={t('settingsModal.fontSize')} htmlFor="modal-setting-font-size">
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <input
+                id="modal-setting-font-size"
                 type="range"
                 min={10}
                 max={22}
                 step={1}
                 value={settings.fontSize}
                 onChange={(e) => update('fontSize', Number(e.target.value))}
-                aria-label={t('settingsModal.fontSize')}
                 style={{ width: '120px' }}
               />
               <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', fontFamily: 'var(--font-family-mono)', minWidth: 'var(--space-12)' }}>
@@ -186,25 +181,27 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
           </SettingRow>
 
           {/* Toggles */}
-          <SettingRow label={t('settingsModal.lineNumbers')}>
-            <Toggle aria-label={t('settingsModal.lineNumbers')} checked={settings.lineNumbers} onChange={(v) => update('lineNumbers', v)} />
+          <SettingRow label={t('settingsModal.lineNumbers')} htmlFor="modal-setting-line-numbers">
+            <Toggle id="modal-setting-line-numbers" checked={settings.lineNumbers} onChange={(v) => update('lineNumbers', v)} />
           </SettingRow>
 
-          <SettingRow label={t('settingsModal.wordWrap')}>
-            <Toggle aria-label={t('settingsModal.wordWrap')} checked={settings.wordWrap} onChange={(v) => update('wordWrap', v)} />
+          <SettingRow label={t('settingsModal.wordWrap')} htmlFor="modal-setting-word-wrap">
+            <Toggle id="modal-setting-word-wrap" checked={settings.wordWrap} onChange={(v) => update('wordWrap', v)} />
           </SettingRow>
 
-          <SettingRow label={t('settingsModal.vimMode')}>
-            <Toggle aria-label={t('settingsModal.vimMode')} checked={settings.vimMode} onChange={(v) => update('vimMode', v)} />
+          <SettingRow label={t('settingsModal.vimMode')} htmlFor="modal-setting-vim-mode">
+            <Toggle id="modal-setting-vim-mode" checked={settings.vimMode} onChange={(v) => update('vimMode', v)} />
           </SettingRow>
 
-          <SettingRow label={t('settingsModal.zenMode')}>
-            <Toggle aria-label={t('settingsModal.zenMode')} checked={settings.zenMode} onChange={(v) => update('zenMode', v)} />
+          <SettingRow label={t('settingsModal.zenMode')} htmlFor="modal-setting-zen-mode">
+            <Toggle id="modal-setting-zen-mode" checked={settings.zenMode} onChange={(v) => update('zenMode', v)} />
           </SettingRow>
         </div>
 
         {/* Footer */}
         <div
+          role="status"
+          aria-live="polite"
           style={{
             padding: 'var(--space-3) var(--space-5)',
             borderTop: '1px solid var(--color-border)',
@@ -213,7 +210,7 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
             textAlign: 'center',
           }}
         >
-          {t('editor.settingsSavedAutomatically')}
+          {statusMessage || t('editor.settingsSavedAutomatically')}
         </div>
       </div>
     </div>
@@ -222,22 +219,22 @@ export function SettingsPanel({ open, onClose, onSettingsChange }: SettingsPanel
 
 /* ── Helpers ──────────────────────────────────────────── */
 
-function SettingRow({ label, children }: { label: string; children: React.ReactNode }) {
+function SettingRow({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
-      <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>{label}</span>
+      <label htmlFor={htmlFor} style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>{label}</label>
       {children}
     </div>
   );
 }
 
-function Toggle({ checked, onChange, 'aria-label': ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; 'aria-label'?: string }) {
+function Toggle({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
+      id={id}
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
       style={{
         width: 'var(--space-13)',

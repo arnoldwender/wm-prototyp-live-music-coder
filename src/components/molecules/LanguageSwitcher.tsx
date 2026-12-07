@@ -13,6 +13,13 @@ import { Button, Icon } from '../atoms'
 /** Supported locale codes */
 const LANGUAGES: readonly SupportedLocale[] = ['de', 'en', 'es']
 
+/** Native language labels for assistive technology */
+const LANGUAGE_LABELS: Record<SupportedLocale, string> = {
+  de: 'Deutsch',
+  en: 'English',
+  es: 'Español',
+}
+
 /** Language switcher with globe icon and locale buttons */
 function LanguageSwitcher() {
   const { i18n } = useTranslation()
@@ -27,9 +34,11 @@ function LanguageSwitcher() {
         <Button
           key={lang}
           variant="ghost"
+          lang={lang}
           active={i18n.language === lang}
+          aria-pressed={i18n.language === lang}
           onClick={() => { switchLanguage(lang).catch(() => { /* locale chunk unavailable: keep the current language */ }) }}
-          aria-label={lang.toUpperCase()}
+          aria-label={LANGUAGE_LABELS[lang]}
           style={{
             padding: 'var(--space-2) var(--space-3)',
             fontSize: 'var(--font-size-xs)',
