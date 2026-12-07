@@ -78,7 +78,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'why-four-engines',
     title: 'Why Live Music Coder Ships Four Audio Engines',
     summary:
-      'A deep dive into the architecture behind supporting Strudel, Tone.js, raw Web Audio API, and MIDI in a single IDE.',
+      'A deep dive into the architecture behind supporting Strudel, Tone.js, raw Web Audio API, and Web MIDI simultaneously inside a single browser IDE.',
     date: '2026-04-11',
     author: ARNOLD,
     tags: ['architecture'],
@@ -140,7 +140,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'sessions-collection-launch',
     title: 'Launching 43 AI-Composed Sessions',
     summary:
-      'How we built a curated library of live coding pieces across 10 genres, composed inside AI conversations.',
+      'How we built a curated library of live coding pieces across 10 genres, composed inside AI conversations with full BPM and key context.',
     date: '2026-04-10',
     author: ARNOLD,
     tags: ['feature', 'community'],
@@ -254,7 +254,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'midi-keyboard-the-debugging-saga',
     title: 'MIDI Keyboard: The Debugging Saga',
     summary:
-      'The story of adding MIDI keyboard input -- 6 PRs, a double @strudel/core instance, and the raw Web MIDI solution.',
+      'The story of adding USB MIDI keyboard input across 6 PRs, solving a dual @strudel/core bundler conflict with a raw Web MIDI bridge.',
     date: '2026-04-11',
     author: ARNOLD,
     tags: ['bugfix', 'feature'],
@@ -333,7 +333,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'democratizing-live-coding',
     title: 'Democratizing Live Coding',
     summary:
-      'Why Live Music Coder is open source, what algorave culture means for accessibility, and where the project is headed.',
+      'Why Live Music Coder is dual-licensed open source, what algorave culture means for accessibility, and how the multi-engine roadmap evolves.',
     date: '2026-04-09',
     author: ARNOLD,
     tags: ['community'],

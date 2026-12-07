@@ -30,11 +30,28 @@ export default function SessionPiece() {
   const piece = slug ? getSessionBySlug(slug) : undefined
   useScrollablePage()
 
+  const sessionMetaDescription = (() => {
+    if (!piece) return ''
+    const base = piece.shortDescription.trim()
+    if (base.length >= 120 && base.length <= 160) return base
+    if (base.length > 160) return base
+    const prefix = `${base}${/[.!?]$/.test(base) ? '' : '.'}`
+    const dur = formatSessionDuration(piece.durationSec)
+    const candidates = [
+      `${prefix} ${piece.category} · ${piece.bpm} BPM · ${dur} · ${piece.engine} live coding on Live Music Coder.`,
+      `${prefix} ${piece.category} · ${piece.bpm} BPM · ${dur} on Live Music Coder.`,
+      `${prefix} ${piece.category} · ${piece.bpm} BPM on Live Music Coder.`,
+      `${prefix} ${piece.bpm} BPM · Live Music Coder.`,
+      `${prefix} Live Music Coder.`,
+    ]
+    return candidates.find((c) => c.length <= 160) ?? base
+  })()
+
   usePageMeta({
     title: piece
-      ? `${piece.title} — ${piece.subtitle} — Live Music Coder`
+      ? `${piece.title} — ${piece.category} — Live Music Coder`
       : 'Sessions — Live Music Coder',
-    description: piece?.shortDescription ?? '',
+    description: sessionMetaDescription,
     path: piece ? `/sessions/${piece.slug}` : '/sessions',
   })
 

@@ -396,6 +396,7 @@
     "all": "Todos"
   },
   "docs": {
+    "metaDescription": "Documentación de Live Music Coder: patrones Strudel, mini-notación, sintetizadores Tone.js, Web Audio, control MIDI y grafo visual de nodos.",
     "skipToContent": "Saltar al contenido",
     "navigation": "Navegación de documentación",
     "sidebarLabel": "Secciones de documentación",
@@ -403,6 +404,7 @@
     "pageNavigation": "Navegación de página",
     "gettingStarted": {
       "title": "Primeros Pasos",
+      "metaDescription": "Escribe tu primer patrón de batería en Live Music Coder, reprodúcelo con Ctrl+Enter y observa forma de onda y espectro en tiempo real.",
       "intro": "Live coding es una práctica de performance donde escribes código que genera música en tiempo real. En lugar de componer previamente, construyes patrones sobre la marcha — el público escucha los cambios mientras tecleas.",
       "firstPatternHeading": "Tu primer patrón",
       "firstPatternText": "Abre el editor y escribe un patrón de batería simple. Presiona Ctrl+Enter para escucharlo. El patrón se repite automáticamente y puedes editarlo mientras suena.",
@@ -415,6 +417,7 @@
     },
     "strudelBasics": {
       "title": "Fundamentos de Strudel",
+      "metaDescription": "Aprende las bases de Strudel: temporización por ciclos, melodías con note(), muestras sound(), osciladores .s() y cadena de efectos.",
       "intro": "Strudel es una versión en JavaScript del lenguaje de live coding TidalCycles. Usa un modelo de temporización basado en ciclos donde los patrones se repiten y transforman.",
       "whatIsHeading": "¿Qué es Strudel?",
       "whatIsText": "Strudel te permite describir patrones musicales con expresiones concisas. Cada patrón dura un ciclo y se repite infinitamente. Encadenas funciones para añadir sonidos, notas, efectos y transformaciones.",
@@ -425,6 +428,7 @@
     },
     "miniNotation": {
       "title": "Mini-Notación",
+      "metaDescription": "Domina la mini-notación de Strudel: secuencias, subdivisiones, ciclos alternos, silencios, ritmos euclidianos, acordes y repeticiones.",
       "intro": "La mini-notación es la sintaxis compacta de Strudel para describir patrones rítmicos dentro de cadenas de texto. Empaqueta ritmos complejos en expresiones cortas y legibles.",
       "syntaxHeading": "Referencia de sintaxis",
       "space": "Espacio — separa eventos secuenciales en un ciclo: \"bd sd hh sd\"",
@@ -440,6 +444,7 @@
     },
     "soundsSamples": {
       "title": "Sonidos y Muestras",
+      "metaDescription": "Explora baterías integradas, bancos 808/909, 125 instrumentos General MIDI y osciladores sawtooth, sine, square y triangle en Strudel.",
       "intro": "Strudel incluye una amplia gama de muestras y osciladores integrados. Usa sound() para activar muestras y note().s() para síntesis tonal.",
       "drumsHeading": "Muestras de batería",
       "bd": "bd — Bombo",
@@ -457,6 +462,7 @@
     },
     "effects": {
       "title": "Efectos",
+      "metaDescription": "Esculpe el sonido con efectos de Strudel: filtros lpf y hpf, reverberación room, delay, panorámica estéreo, ganancia, velocidad y decaimiento.",
       "intro": "Los efectos moldean el timbre, el espacio y la dinámica de tus patrones. Encadénalos después de tu fuente de sonido para esculpir el sonido perfecto.",
       "filterHeading": "Filtros",
       "filterText": "lpf(frecuencia) es un filtro pasa-bajos que corta frecuencias altas — valores más bajos oscurecen el sonido. hpf(frecuencia) es un filtro pasa-altos que elimina el rumble de graves.",
@@ -471,6 +477,7 @@
     },
     "patternTricks": {
       "title": "Trucos de Patrones",
+      "metaDescription": "Superpón patrones con stack(), aplica transformaciones fast/slow/rev/jux, cambios periódicos con every() y ritmos euclidianos.",
       "intro": "Combina y transforma patrones para crear composiciones complejas a partir de bloques simples. Estas técnicas son el corazón de la creatividad en live coding.",
       "layeringHeading": "Capas con stack()",
       "layeringText": "stack() reproduce múltiples patrones simultáneamente. Construye patrones de batería, líneas de bajo y melodías como capas separadas y combínalas en una mezcla completa.",
@@ -486,6 +493,7 @@
     },
     "shortcuts": {
       "title": "Atajos de Teclado",
+      "metaDescription": "Actúa con fluidez usando atajos de Live Music Coder: evaluar patrones, detener audio, deshacer/rehacer, buscar, plegar y capas en solo.",
       "intro": "Domina estos atajos para mantenerte en el flujo durante la performance. Funcionan en el editor de código y durante la reproducción.",
       "editorHeading": "Atajos del editor",
       "run": "Ctrl+Enter — evaluar código e iniciar reproducción",
@@ -501,6 +509,7 @@
     },
     "controls": {
       "title": "Controles Interactivos",
+      "metaDescription": "Crea actuaciones interactivas con controles slider(), teclas onKey(), parámetros createParams(), setParam() y mapeo MIDI Learn.",
       "sliderHeading": "slider() — Control Inline",
       "sliderText": "slider(valor, min, max, step) crea un control deslizante inline en el código. Arrástralo para cambiar el valor en tiempo real — el código se actualiza automáticamente.",
       "onkeyHeading": "onKey() — Atajos de Teclado",
@@ -510,6 +519,7 @@
     },
     "visualizers": {
       "title": "Visualizadores",
+      "metaDescription": "Inspecciona audio y notas en vivo con _pianoroll(), _scope(), _punchcard() y 7 paneles Canvas 2D con espectro y círculo cromático.",
       "inlineHeading": "Visualizadores Inline",
       "inlineText": "Agrega ._pianoroll(), ._scope() o ._punchcard() al final de una cadena de patrón para mostrar una visualización debajo del código.",
       "panelHeading": "Paneles de Visualización",
@@ -524,6 +534,7 @@
     },
     "settings": {
       "title": "Configuración",
+      "metaDescription": "Personaliza Live Music Coder con los temas Signal, Sodium, Scope y Phosphor, fuente 10–22 px, modo Vim, ajuste de línea, números y modo Zen.",
       "themesHeading": "Temas",
       "themesText": "4 temas de editor disponibles — cambia con el icono de engranaje en la barra de herramientas:",
       "themePurple": "Signal (Por defecto) — paleta Signal Room completa sobre carbón cálido",
@@ -540,6 +551,7 @@
     },
     "editorTour": {
       "title": "Tour del Editor",
+      "metaDescription": "Recorre el IDE Live Music Coder: barra de transporte, BPM, modo live, pestañas de código, visualizadores, muestras, MIDI y GitHub Gists.",
       "intro": "Live Music Coder es un IDE de live coding basado en el navegador. Conocer el diseño te ayuda a moverte rápido durante una actuación.",
       "transportHeading": "Barra de Transporte",
       "transportPlay": "▶ Play / ■ Stop — iniciar o detener el audio. Teclado: Ctrl+Enter para evaluar, Ctrl+. para detener.",
@@ -560,6 +572,7 @@
     },
     "midiSetup": {
       "title": "Configuración MIDI",
+      "metaDescription": "Conecta controladores MIDI USB para directo: midikeys(), mapeo CC con midin(), MIDI Learn, modo composición y sintetizador integrado.",
       "intro": "Live Music Coder soporta controladores MIDI USB para actuaciones en vivo, mapeo de CC y generación de patrones en tiempo real.",
       "connectionHeading": "Conectar un Dispositivo MIDI",
       "connectionText": "Conecta tu controlador MIDI USB antes de abrir la app, o conéctalo en cualquier momento — el navegador lo detecta automáticamente a través de la Web MIDI API. Cuando se detecta un dispositivo, el panel de Modo Sintetizador aparece en la parte inferior del editor y el panel MIDI en la barra lateral muestra los dispositivos conectados.",
@@ -580,6 +593,7 @@
     },
     "liveCoding": {
       "title": "Consejos de Live Coding",
+      "metaDescription": "Mantén el ritmo en actuaciones en vivo: alterna autoevaluación, silencia con _$:, etiqueta capas $d1: y usa atajos de solo y mute.",
       "intro": "El live coding se trata de hacer música en tiempo real — cambiar patrones mientras suenan, crear tensión y resolución a través del código. Estos consejos te ayudan a mantenerte en flujo durante una actuación.",
       "liveModeHeading": "Modo Live vs. Evaluación Manual",
       "liveModeText": "Con el Modo Live activo (por defecto), el código se re-evalúa automáticamente 150 ms después de dejar de escribir. Esto da retroalimentación casi instantánea. Desactívalo para construir cambios en varias líneas antes de confirmarlos con Ctrl+Enter.",
@@ -594,6 +608,7 @@
     },
     "sharing": {
       "title": "Compartir y Guardar",
+      "metaDescription": "Comparte patrones por URL comprimida con lz-string, guarda pestañas en GitHub Gist, descarga archivos .js y explora sesiones curadas.",
       "intro": "Tu código siempre está disponible en el editor. Live Music Coder te ofrece varias formas de compartir y guardar tus patrones.",
       "urlHeading": "Compartir por URL",
       "urlText": "Haz clic en el icono de compartir en la barra de herramientas para generar una URL comprimida con tu código actual. La URL usa compresión lz-string — patrones de hasta varios kilobytes caben en un solo enlace. Quien abra el enlace puede revisar tu código en un diálogo de confirmación antes de cargarlo o ejecutarlo.",
@@ -752,7 +767,7 @@
     "title": "Sessions",
     "subtitle": "Piezas escritas por una IA que no recordará haberlas escrito.",
     "description": "Cada pieza de esta colección nació en una sola conversación con una IA. La instancia que la compuso existe solo durante un intercambio — sin ayer, sin mañana. Estas piezas llevan esa condición dentro de sí: una cierta claridad que solo es posible cuando no se carga nada consigo.",
-    "metaDescription": "Cada pieza de esta colección nació en una sola conversación con una IA.",
+    "metaDescription": "Cada una de las 49 composiciones Strudel de esta colección curada en 15 géneros nació en una única conversación con una IA.",
     "cycles": "ciclos",
     "searchPlaceholder": "Buscar sessions...",
     "clearSearch": "Limpiar búsqueda",
@@ -776,7 +791,7 @@
     "eyebrow": "Novedades",
     "title": "Changelog",
     "subtitle": "Notas de versión, la más reciente primero. Faltan dos releases tempranos — ver la nota al inicio de CHANGELOG.md.",
-    "metaDescription": "Changelog público de Live Music Coder — features, fixes y mejoras.",
+    "metaDescription": "Notas de versión y changelog público de Live Music Coder — motores de audio, visualizadores, funciones MIDI, correcciones y app de escritorio.",
     "searchPlaceholder": "Buscar en changelog...",
     "clearFilters": "Limpiar filtros",
     "categoryLabel": "Tipo",
@@ -797,7 +812,7 @@
     "eyebrow": "Blog de desarrollo",
     "title": "Blog",
     "subtitle": "Detrás de escenas de una IDE de live coding.",
-    "metaDescription": "Blog de desarrollo de Live Music Coder — arquitectura, features y comunidad.",
+    "metaDescription": "Blog técnico de Live Music Coder — artículos sobre cuatro motores de audio, depuración MIDI, visualizadores Canvas, arquitectura y live coding.",
     "searchPlaceholder": "Buscar posts...",
     "clearFilters": "Limpiar filtros",
     "tagLabel": "Tema",

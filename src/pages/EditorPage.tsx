@@ -111,7 +111,7 @@ export default function EditorPage() {
   /* Per-page SEO meta tags — here and not in the IDE, so the prerender gets them */
   usePageMeta({
     title: 'Editor — Live Music Coder',
-    description: 'Live coding music editor with 4 audio engines, visual node graph, real-time waveform and spectrum visualizers.',
+    description: 'Browser-based live coding music editor with Strudel, Tone.js, Web Audio API and MIDI engines, node graph and 7 Canvas visualizers.',
     path: '/editor',
   })
 

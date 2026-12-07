@@ -13,7 +13,7 @@ import { Play, Square } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { STARTER_TEMPLATES, getCategories, getTemplatesByCategory } from '../../data/templates'
 import { useIsClient } from '../../lib/useIsClient'
-import { Icon } from '../atoms'
+import Icon from '../atoms/Icon'
 
 const ENGINE_DOT_COLORS: Record<string, string> = {
   strudel: 'var(--color-strudel)',

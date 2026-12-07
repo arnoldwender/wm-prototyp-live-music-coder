@@ -8,7 +8,8 @@
 import { useTranslation } from 'react-i18next'
 import { Globe } from 'lucide-react'
 import { switchLanguage, type SupportedLocale } from '../../i18n'
-import { Button, Icon } from '../atoms'
+import Button from '../atoms/Button'
+import Icon from '../atoms/Icon'
 
 /** Supported locale codes */
 const LANGUAGES: readonly SupportedLocale[] = ['de', 'en', 'es']

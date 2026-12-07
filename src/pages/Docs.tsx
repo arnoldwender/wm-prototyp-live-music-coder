@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { ContentSidebar, SidebarSection } from '../components/molecules'
+import { ContentSidebar, SidebarSection } from '../components/molecules/ContentSidebar'
 import { SiteNav } from '../components/organisms/SiteNav'
 import { SiteFooter } from '../components/organisms/SiteFooter'
 import { usePageMeta } from '../lib/usePageMeta'
@@ -122,12 +122,11 @@ function Docs() {
   /* Per-page SEO meta tags — distinct canonical & title per section */
   usePageMeta({
     title: sectionId
-      ? `${t(activeSection.titleKey)} — Documentation — Live Music Coder`
+      ? `${t(activeSection.titleKey)} — Docs — Live Music Coder`
       : 'Documentation — Live Music Coder',
-    description:
-      sectionId && activeSection.content[0]?.contentKey
-        ? t(activeSection.content[0].contentKey)
-        : 'Learn how to use Live Music Coder: Strudel patterns, Tone.js synths, Web Audio nodes, MIDI output, and the visual node graph.',
+    description: sectionId
+      ? t(activeSection.metaDescriptionKey)
+      : t('docs.metaDescription'),
     path: sectionId ? `/docs/${activeSection.id}` : '/docs',
   })
 

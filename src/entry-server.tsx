@@ -21,7 +21,7 @@ import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import './i18n'
 import { AppContent } from './App'
-import { ErrorBoundary } from './components/atoms'
+import ErrorBoundary from './components/atoms/ErrorBoundary'
 import { PageMetaContext, type PageMeta } from './lib/usePageMeta'
 import { preloadRoute } from './routes'
 

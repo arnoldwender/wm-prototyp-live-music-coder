@@ -54,12 +54,12 @@ function Legal() {
     isDatenschutzRoute
       ? {
           title: 'Datenschutzerklärung — Live Music Coder',
-          description: 'Datenschutzerklärung (DSGVO / TDDDG) für Live Music Coder.',
+          description: 'Datenschutzerklärung (DSGVO / TDDDG) für Live Music Coder: lokales Hosting ohne Tracking-Cookies, Audio-Proxys und Desktop-Updates.',
           path: '/datenschutz',
         }
       : {
           title: 'Legal — Live Music Coder',
-          description: 'Impressum und Datenschutzerklärung für Live Music Coder.',
+          description: 'Impressum nach § 5 DDG, DSA-Kontaktstelle und Datenschutzerklärung (DSGVO / TDDDG) für das Live-Coding-Studio Live Music Coder.',
           path: '/legal',
         },
   );

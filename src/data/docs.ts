@@ -20,6 +20,7 @@ export interface DocBlock {
 export interface DocSection {
   id: string;
   titleKey: string;
+  metaDescriptionKey: string;
   content: DocBlock[];
 }
 
@@ -29,6 +30,7 @@ export const docSections: DocSection[] = [
   {
     id: 'getting-started',
     titleKey: 'docs.gettingStarted.title',
+    metaDescriptionKey: 'docs.gettingStarted.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.gettingStarted.intro' },
       { type: 'heading', contentKey: 'docs.gettingStarted.firstPatternHeading' },
@@ -49,6 +51,7 @@ export const docSections: DocSection[] = [
   {
     id: 'strudel-basics',
     titleKey: 'docs.strudelBasics.title',
+    metaDescriptionKey: 'docs.strudelBasics.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.strudelBasics.intro' },
       { type: 'heading', contentKey: 'docs.strudelBasics.whatIsHeading' },
@@ -67,6 +70,7 @@ export const docSections: DocSection[] = [
   {
     id: 'mini-notation',
     titleKey: 'docs.miniNotation.title',
+    metaDescriptionKey: 'docs.miniNotation.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.miniNotation.intro' },
       { type: 'heading', contentKey: 'docs.miniNotation.syntaxHeading' },
@@ -92,6 +96,7 @@ export const docSections: DocSection[] = [
   {
     id: 'sounds-samples',
     titleKey: 'docs.soundsSamples.title',
+    metaDescriptionKey: 'docs.soundsSamples.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.soundsSamples.intro' },
       { type: 'heading', contentKey: 'docs.soundsSamples.drumsHeading' },
@@ -118,6 +123,7 @@ export const docSections: DocSection[] = [
   {
     id: 'effects',
     titleKey: 'docs.effects.title',
+    metaDescriptionKey: 'docs.effects.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.effects.intro' },
       { type: 'heading', contentKey: 'docs.effects.filterHeading' },
@@ -142,6 +148,7 @@ export const docSections: DocSection[] = [
   {
     id: 'pattern-tricks',
     titleKey: 'docs.patternTricks.title',
+    metaDescriptionKey: 'docs.patternTricks.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.patternTricks.intro' },
       { type: 'heading', contentKey: 'docs.patternTricks.layeringHeading' },
@@ -167,6 +174,7 @@ export const docSections: DocSection[] = [
   {
     id: 'keyboard-shortcuts',
     titleKey: 'docs.shortcuts.title',
+    metaDescriptionKey: 'docs.shortcuts.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.shortcuts.intro' },
       { type: 'heading', contentKey: 'docs.shortcuts.editorHeading' },
@@ -191,6 +199,7 @@ export const docSections: DocSection[] = [
   {
     id: 'interactive-controls',
     titleKey: 'docs.controls.title',
+    metaDescriptionKey: 'docs.controls.metaDescription',
     content: [
       { type: 'heading', contentKey: 'docs.controls.sliderHeading' },
       { type: 'text', contentKey: 'docs.controls.sliderText' },
@@ -217,6 +226,7 @@ note("c2 e2 g2").s("sawtooth").lpf(cutoff)
   {
     id: 'visualizers',
     titleKey: 'docs.visualizers.title',
+    metaDescriptionKey: 'docs.visualizers.metaDescription',
     content: [
       { type: 'heading', contentKey: 'docs.visualizers.inlineHeading' },
       { type: 'text', contentKey: 'docs.visualizers.inlineText' },
@@ -246,6 +256,7 @@ s("bd hh sd hh")._punchcard()` },
   {
     id: 'editor-tour',
     titleKey: 'docs.editorTour.title',
+    metaDescriptionKey: 'docs.editorTour.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.editorTour.intro' },
       { type: 'heading', contentKey: 'docs.editorTour.transportHeading' },
@@ -275,6 +286,7 @@ s("bd hh sd hh")._punchcard()` },
   {
     id: 'midi-setup',
     titleKey: 'docs.midiSetup.title',
+    metaDescriptionKey: 'docs.midiSetup.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.midiSetup.intro' },
       { type: 'heading', contentKey: 'docs.midiSetup.connectionHeading' },
@@ -307,6 +319,7 @@ note("c2 e2 g2").s("sawtooth")
   {
     id: 'live-coding',
     titleKey: 'docs.liveCoding.title',
+    metaDescriptionKey: 'docs.liveCoding.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.liveCoding.intro' },
       { type: 'heading', contentKey: 'docs.liveCoding.liveModeHeading' },
@@ -335,6 +348,7 @@ $d3: note("c2 e2").s("sawtooth").lpf(400)` },
   {
     id: 'sharing-saving',
     titleKey: 'docs.sharing.title',
+    metaDescriptionKey: 'docs.sharing.metaDescription',
     content: [
       { type: 'text', contentKey: 'docs.sharing.intro' },
       { type: 'heading', contentKey: 'docs.sharing.urlHeading' },
@@ -352,6 +366,7 @@ $d3: note("c2 e2").s("sawtooth").lpf(400)` },
   {
     id: 'settings',
     titleKey: 'docs.settings.title',
+    metaDescriptionKey: 'docs.settings.metaDescription',
     content: [
       { type: 'heading', contentKey: 'docs.settings.themesHeading' },
       { type: 'text', contentKey: 'docs.settings.themesText' },

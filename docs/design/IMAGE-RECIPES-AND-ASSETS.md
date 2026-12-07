@@ -36,7 +36,7 @@ Visual inspection of every binary/SVG file in `public/` and `build/` identified 
 
 | ID | Path | Kind & Dimensions | Bytes | SHA-256 | Inspected Content & Status | Planned Follow-Up |
 | --- | --- | --- | --- | --- | --- | --- |
-| `L02` | `public/icons.svg` | Vector SVG sprite (`6` `<symbol>` defs) | `5,031` | `b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a` | **Orphaned Vite starter sprite:** Contains `bluesky-icon`, `discord-icon`, `documentation-icon`, `github-icon`, `social-icon`, `x-icon` with `#aa3bff` strokes. Zero references anywhere in `index.html`, `src/`, or `electron/`. | Safe to remove in a future housekeeping pass. |
+| `L02` | `public/icons.svg` | Vector SVG sprite (`6` `<symbol>` defs) | `5,031` | `b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a` | **Orphaned Vite starter sprite:** Contained `bluesky-icon`, `discord-icon`, `documentation-icon`, `github-icon`, `social-icon`, `x-icon` with `#aa3bff` strokes. Zero references anywhere in `index.html`, `src/`, or `electron/`. | **Removed in cleanup** (PR 3). |
 
 ### 2.3 Self-Hosted Webfont Assets (`public/fonts/`)
 

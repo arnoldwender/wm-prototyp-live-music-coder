@@ -14,7 +14,7 @@ import { SiteFooter } from '../components/organisms/SiteFooter'
 import { FilterPill } from '../components/molecules/FilterPill'
 import { SortSelect } from '../components/molecules/SortSelect'
 import { MarkdownRenderer } from '../components/molecules/MarkdownRenderer'
-import { Badge } from '../components/atoms'
+import Badge from '../components/atoms/Badge'
 import {
   CHANGELOG,
   CHANGELOG_CATEGORIES,

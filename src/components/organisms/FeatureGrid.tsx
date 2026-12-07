@@ -8,7 +8,7 @@
 import { useTranslation } from 'react-i18next'
 import { Music, GitBranch, Activity, Code, Sliders, Globe } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { Icon } from '../atoms'
+import Icon from '../atoms/Icon'
 import { FeatureCard } from '../molecules/FeatureCard'
 import { useIsClient } from '../../lib/useIsClient'
 
