@@ -18,7 +18,6 @@ import { setStrudelCM, syncWidgetsAfterEval } from '../../lib/editor/inline-widg
 import { Button, Tooltip } from '../atoms';
 import { ErrorBar } from '../molecules/ErrorBar';
 import SynthPanel from './SynthPanel';
-import { safeJsonParse } from '../../lib/persistence/local';
 /* Side-effect import — registers window.__lmcPlayNote / __lmcSetOscillator */
 import '../../lib/midi/strudel-keys';
 import { Play, Square, Loader2, RotateCcw, Download, Piano, ChevronDown, PenLine, Volume2 } from 'lucide-react';
@@ -419,10 +418,20 @@ export function StrudelEditor() {
    * Uses an async IIFE so the vim() dynamic import resolves before
    * the editor is instantiated. The `mounted` guard prevents stale
    * creation when the effect is cleaned up during the await. */
+  const editorFontSize = useAppStore((s) => s.editorSettings.fontSize);
+  const editorLineNumbers = useAppStore((s) => s.editorSettings.lineNumbers);
+  const editorWordWrap = useAppStore((s) => s.editorSettings.wordWrap);
+
+  /* Track currently loaded editor instance so unsaved buffer survives setting toggles */
+  const editorKey = `${activeFileId ?? ''}:${activeFileEngine ?? ''}`;
+  const prevEditorKeyRef = useRef(editorKey);
+
   useEffect(() => {
     if (!editorRef.current || activeFileId === undefined || activeFileEngine === undefined) return;
-    const initialDoc =
-      useAppStore.getState().files.find((f) => f.id === activeFileId)?.code ?? '';
+    const sameFile = prevEditorKeyRef.current === editorKey;
+    prevEditorKeyRef.current = editorKey;
+    const storeDoc = useAppStore.getState().files.find((f) => f.id === activeFileId)?.code ?? '';
+    const initialDoc = sameFile && viewRef.current ? viewRef.current.state.doc.toString() : storeDoc;
     viewRef.current?.destroy();
     viewRef.current = null;
     let mounted = true;
@@ -522,9 +531,9 @@ export function StrudelEditor() {
         })),
       ]);
 
-      /* Build extension list — theme ID from Zustand store drives CM6 theme */
+      /* Build extension list — settings from Zustand store drive CM6 configuration */
       const extensions = [
-        ...getBaseExtensions(editorTheme),
+        ...getBaseExtensions(editorTheme, { lineNumbers: editorLineNumbers }),
         ...getEngineExtensions(activeFileEngine ?? 'strudel'),
         highlightField,
         updateListener,
@@ -544,17 +553,14 @@ export function StrudelEditor() {
         } catch { /* @replit/codemirror-vim not available */ }
       }
 
-      /* Apply font size and word wrap from localStorage (non-reactive settings) */
-      {
-        const settings = safeJsonParse(localStorage.getItem('lmc-editor-settings') || '{}', {} as Record<string, unknown>);
-        if (settings.fontSize && settings.fontSize !== 14) {
-          extensions.push(EditorView.theme({
-            '.cm-content': { fontSize: `${settings.fontSize}px` },
-          }));
-        }
-        if (settings.wordWrap) {
-          extensions.push(EditorView.lineWrapping);
-        }
+      /* Reactive font size and word wrap from Zustand store */
+      if (editorFontSize !== 14) {
+        extensions.push(EditorView.theme({
+          '.cm-content': { fontSize: `${editorFontSize}px` },
+        }));
+      }
+      if (editorWordWrap) {
+        extensions.push(EditorView.lineWrapping);
       }
 
       /* Add Strudel-specific CM6 extensions if loaded (optional) */
@@ -587,7 +593,7 @@ export function StrudelEditor() {
       viewRef.current = null;
       if (evalTimerRef.current) clearTimeout(evalTimerRef.current);
     };
-  }, [activeFileId, activeFileEngine, ready, editorTheme, vimMode]);
+  }, [activeFileId, activeFileEngine, editorKey, ready, editorTheme, vimMode, editorFontSize, editorLineNumbers, editorWordWrap]);
 
   /* Sync external store code changes into CM6 */
   useEffect(() => {

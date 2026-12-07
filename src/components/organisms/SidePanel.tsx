@@ -14,6 +14,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Button } from '../atoms';
 import { SampleDropZone } from '../molecules/SampleDropZone';
 import { GM_SAMPLE_CATEGORIES } from '../../lib/audio/fluidSoundfonts';
+import { EDITOR_THEMES } from '../../lib/editor/themes';
 
 /* ── Tab definitions ── */
 type TabId = 'samples' | 'reference' | 'console' | 'settings';
@@ -948,21 +949,19 @@ export function ConsolePanel() {
 }
 
 /* ══════════════════════════════════════════════════════════
-   SETTINGS PANEL — audio device, font, keybindings, toggles
+   SETTINGS PANEL — audio device, theme, font, toggles
+   Unified onto Zustand `editorSettings` (`lmc-editor-settings`)
+   so modal SettingsPanel and sidebar stay strictly in sync.
    ══════════════════════════════════════════════════════════ */
 
 export function SettingsPanel() {
   const { t } = useTranslation();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDevice, setSelectedDevice] = useState('');
-  const [fontSize, setFontSize] = useState(() => parseInt(localStorage.getItem('lmc-font-size') || '14'));
-  const [lineWrap, setLineWrap] = useState(() => localStorage.getItem('lmc-line-wrap') !== 'false');
-  const [lineNumbers, setLineNumbers] = useState(() => localStorage.getItem('lmc-line-numbers') !== 'false');
-  const [highlightEvents, setHighlightEvents] = useState(() => localStorage.getItem('lmc-highlight-events') !== 'false');
-  const [flashOnEval, setFlashOnEval] = useState(() => localStorage.getItem('lmc-flash-eval') === 'true');
-  const [keybindings, setKeybindings] = useState(() => localStorage.getItem('lmc-keybindings') || 'default');
-  const zenMode = useAppStore((s) => s.zenMode);
-  const toggleZenMode = useAppStore((s) => s.toggleZenMode);
+  const [statusMessage, setStatusMessage] = useState('');
+  const settings = useAppStore((s) => s.editorSettings);
+  const updateEditorSettings = useAppStore((s) => s.updateEditorSettings);
+  const resetEditorSettings = useAppStore((s) => s.resetEditorSettings);
 
   /* Enumerate audio output devices */
   useEffect(() => {
@@ -980,13 +979,10 @@ export function SettingsPanel() {
       const ctx = getAudioContext();
       if (ctx && 'setSinkId' in ctx) {
         await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(deviceId);
+        setStatusMessage(t('sidePanel.audioDeviceChanged'));
       }
     } catch { /* device change failed */ }
-  }, []);
-
-  const saveSetting = (key: string, value: string) => {
-    localStorage.setItem(key, value);
-  };
+  }, [t]);
 
   const inputStyle = {
     width: '100%',
@@ -1007,12 +1003,22 @@ export function SettingsPanel() {
     fontWeight: 'var(--font-weight-medium)' as const,
   };
 
+  const toggleRows = [
+    { id: 'sidebar-setting-zen-mode', key: 'zenMode' as const, label: t('settingsModal.zenMode'), checked: settings.zenMode },
+    { id: 'sidebar-setting-line-numbers', key: 'lineNumbers' as const, label: t('settingsModal.lineNumbers'), checked: settings.lineNumbers },
+    { id: 'sidebar-setting-word-wrap', key: 'wordWrap' as const, label: t('settingsModal.wordWrap'), checked: settings.wordWrap },
+    { id: 'sidebar-setting-vim-mode', key: 'vimMode' as const, label: t('settingsModal.vimMode'), checked: settings.vimMode },
+  ];
+
   return (
     <div style={{ padding: 'var(--space-3)', display: 'flex', flexDirection: 'column' as const, gap: 'var(--space-4)' }}>
       {/* Audio output device */}
       <div>
-        <label style={labelStyle}>{t('sidePanel.audioOutputDevice')}</label>
+        <label htmlFor="sidebar-setting-audio-device" style={labelStyle}>
+          {t('sidePanel.audioOutputDevice')}
+        </label>
         <select
+          id="sidebar-setting-audio-device"
           value={selectedDevice}
           onChange={(e) => handleDeviceChange(e.target.value)}
           style={inputStyle}
@@ -1026,74 +1032,61 @@ export function SettingsPanel() {
         </select>
       </div>
 
+      {/* Editor theme */}
+      <div>
+        <label htmlFor="sidebar-setting-theme" style={labelStyle}>
+          {t('settingsModal.theme')}
+        </label>
+        <select
+          id="sidebar-setting-theme"
+          value={settings.themeId}
+          onChange={(e) => {
+            updateEditorSettings({ themeId: e.target.value });
+            setStatusMessage(t('editor.settingsSavedAutomatically'));
+          }}
+          style={inputStyle}
+        >
+          {EDITOR_THEMES.map((th) => (
+            <option key={th.id} value={th.id}>{th.name}</option>
+          ))}
+        </select>
+      </div>
+
       {/* Font size */}
       <div>
-        <label style={labelStyle}>Font Size: {fontSize}px</label>
+        <label htmlFor="sidebar-setting-font-size" style={labelStyle}>
+          {t('settingsModal.fontSize')}: {settings.fontSize}px
+        </label>
         <input
+          id="sidebar-setting-font-size"
           type="range"
-          min="10"
-          max="24"
-          value={fontSize}
+          min={10}
+          max={22}
+          step={1}
+          value={settings.fontSize}
           onChange={(e) => {
-            const v = parseInt(e.target.value);
-            setFontSize(v);
-            saveSetting('lmc-font-size', String(v));
+            updateEditorSettings({ fontSize: Number(e.target.value) });
+            setStatusMessage(t('editor.settingsSavedAutomatically'));
           }}
           style={{ width: '100%', accentColor: 'var(--color-primary)' }}
         />
       </div>
 
-      {/* Keybinding mode */}
-      <div>
-        <label style={labelStyle}>{t('sidePanel.keybindingsLabel')}</label>
-        <select
-          value={keybindings}
-          onChange={(e) => {
-            setKeybindings(e.target.value);
-            saveSetting('lmc-keybindings', e.target.value);
-          }}
-          aria-label={t('sidePanel.keybindingsLabel')}
-          style={inputStyle}
-        >
-          <option value="default">{t('sidePanel.keybindingDefault')}</option>
-          <option value="vim">{t('sidePanel.keybindingVim')}</option>
-          <option value="emacs">{t('sidePanel.keybindingEmacs')}</option>
-          <option value="vscode">{t('sidePanel.keybindingVscode')}</option>
-        </select>
-      </div>
-
-      {/* Zen mode */}
-      <label
-        className="flex items-center gap-2 cursor-pointer"
-        style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text)' }}
-      >
-        <input
-          type="checkbox"
-          checked={zenMode}
-          onChange={() => toggleZenMode()}
-          style={{ accentColor: 'var(--color-primary)' }}
-        />
-        Zen Mode (hide UI, focus on code)
-      </label>
-
-      {/* Toggle settings */}
-      {[
-        { key: 'lmc-highlight-events', label: 'Highlight active events in code', state: highlightEvents, set: setHighlightEvents },
-        { key: 'lmc-line-numbers', label: 'Display line numbers', state: lineNumbers, set: setLineNumbers },
-        { key: 'lmc-line-wrap', label: 'Enable line wrapping', state: lineWrap, set: setLineWrap },
-        { key: 'lmc-flash-eval', label: 'Flash on evaluation', state: flashOnEval, set: setFlashOnEval },
-      ].map(({ key, label, state, set }) => (
+      {/* Editor toggles */}
+      {toggleRows.map(({ id, key, label, checked }) => (
         <label
           key={key}
+          htmlFor={id}
           className="flex items-center gap-2 cursor-pointer"
           style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text)' }}
         >
           <input
+            id={id}
             type="checkbox"
-            checked={state}
+            checked={checked}
             onChange={(e) => {
-              set(e.target.checked);
-              saveSetting(key, String(e.target.checked));
+              updateEditorSettings({ [key]: e.target.checked });
+              setStatusMessage(t('editor.settingsSavedAutomatically'));
             }}
             style={{ accentColor: 'var(--color-primary)' }}
           />
@@ -1106,16 +1099,20 @@ export function SettingsPanel() {
         variant="ghost"
         className="!text-xs"
         onClick={() => {
-          ['lmc-font-size', 'lmc-line-wrap', 'lmc-line-numbers', 'lmc-highlight-events', 'lmc-flash-eval'].forEach((k) => localStorage.removeItem(k));
-          setFontSize(14);
-          setLineWrap(true);
-          setLineNumbers(true);
-          setHighlightEvents(true);
-          setFlashOnEval(false);
+          resetEditorSettings();
+          setStatusMessage(t('settingsModal.resetDone'));
         }}
       >
-        Reset Settings
+        {t('settingsModal.reset')}
       </Button>
+
+      <div
+        role="status"
+        aria-live="polite"
+        style={{ fontSize: 'var(--font-size-2xs)', color: 'var(--color-text-muted)', minHeight: 'var(--space-4)' }}
+      >
+        {statusMessage}
+      </div>
     </div>
   );
 }

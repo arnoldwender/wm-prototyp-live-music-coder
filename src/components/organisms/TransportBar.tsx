@@ -177,23 +177,28 @@ function TransportBar() {
   return (
     <>
     <header
-      className="flex items-center justify-between shrink-0"
+      className={isMobile ? 'flex items-center justify-between flex-wrap shrink-0' : 'flex items-center justify-between shrink-0'}
       style={{
         backgroundColor: 'var(--color-bg-alt)',
         borderBottom: '1px solid var(--color-border)',
-        padding: '0 var(--space-3)',
-        height: '40px',
+        padding: isMobile ? 'var(--space-1) var(--space-2)' : '0 var(--space-3)',
+        ...(isMobile
+          ? { minHeight: '40px', width: '100%', gap: 'var(--space-1)' }
+          : { height: '40px' }),
       }}
     >
       {/* ── Left side: Logo + Group 1 Transport ── */}
-      <div className="flex items-center">
+      <div
+        className={isMobile ? 'flex items-center flex-wrap' : 'flex items-center'}
+        style={isMobile ? { gap: 'var(--space-1)', minWidth: 0 } : undefined}
+      >
         {/* Logo — links back to landing page */}
         <Link
           to="/"
           style={{
             textDecoration: 'none',
             color: 'inherit',
-            marginRight: 'var(--space-4)',
+            marginRight: isMobile ? 'var(--space-1)' : 'var(--space-4)',
             display: 'flex',
             alignItems: 'center',
           }}
@@ -324,7 +329,7 @@ function TransportBar() {
       </div>
 
       {/* ── Right side: Group 3 Share ── */}
-      <div className="flex items-center">
+      <div className="flex items-center" style={isMobile ? { marginLeft: 'auto' } : undefined}>
         {/* Desktop: Group 3 inline */}
         {!isMobile && (
           <>
@@ -344,8 +349,8 @@ function TransportBar() {
                 </Button>
               </Tooltip>
 
-              <Tooltip content="Settings">
-                <Button variant="icon" onClick={() => setShowSettings(true)} aria-label="Settings">
+              <Tooltip content={t('settingsModal.title')}>
+                <Button variant="icon" onClick={() => setShowSettings(true)} aria-label={t('settingsModal.title')}>
                   <Icon icon={Settings} size={16} />
                 </Button>
               </Tooltip>

@@ -497,6 +497,7 @@ function Examples() {
         className="flex"
         style={{
           maxWidth: '1280px',
+          width: '100%',
           margin: '0 auto',
           minHeight: 'calc(100vh - 64px)',
           alignItems: 'flex-start',
@@ -806,7 +807,7 @@ function Examples() {
           margin: '0 auto',
           padding: '0 var(--space-6) var(--space-12)',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
           gap: 'var(--space-4)',
         }}
       >

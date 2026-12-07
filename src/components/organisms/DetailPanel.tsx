@@ -141,6 +141,7 @@ function AccordionSection({ id: _id, title, children, forceOpen }: AccordionProp
 
 /* ── DetailPanel ── */
 export function DetailPanel() {
+  const { t } = useTranslation();
   const activeSection = useAppStore((s) => s.activeDetailSection);
   const setActiveSection = useAppStore((s) => s.setActiveDetailSection);
   const panelWidth = useAppStore((s) => s.detailPanelWidth);
@@ -179,12 +180,12 @@ export function DetailPanel() {
   if (!activeSection) return null;
 
   const sections = [
-    { id: 'samples', title: 'Samples', content: <SampleBrowser /> },
-    { id: 'reference', title: 'Reference', content: <ReferencePanel /> },
-    { id: 'settings', title: 'Settings', content: <SettingsPanel /> },
-    { id: 'gists', title: 'Saved Gists', content: <SavedGistsList /> },
-    { id: 'console', title: 'Console', content: <ConsolePanel /> },
-    { id: 'midi', title: 'MIDI', content: <MidiPanel /> },
+    { id: 'samples', title: t('sidePanel.samples'), content: <SampleBrowser /> },
+    { id: 'reference', title: t('sidePanel.reference'), content: <ReferencePanel /> },
+    { id: 'settings', title: t('sidePanel.settings'), content: <SettingsPanel /> },
+    { id: 'gists', title: t('sidePanel.savedGists'), content: <SavedGistsList /> },
+    { id: 'console', title: t('sidePanel.console'), content: <ConsolePanel /> },
+    { id: 'midi', title: t('sidePanel.midi'), content: <MidiPanel /> },
   ];
 
   return (
@@ -221,7 +222,7 @@ export function DetailPanel() {
             <button
               type="button"
               onClick={() => setActiveSection(null)}
-              aria-label="Close panel"
+              aria-label={t('sidePanel.closePanel')}
               style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
             >
               <X size={16} />
