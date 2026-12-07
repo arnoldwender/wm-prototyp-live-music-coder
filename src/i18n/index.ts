@@ -61,7 +61,6 @@ void i18n
       escapeValue: false,
     },
     debug: false,
-    showSupportNotice: false,
   })
 
 /** Dynamically load a non-English locale bundle once before switching to it. */

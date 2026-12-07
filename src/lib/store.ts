@@ -49,11 +49,28 @@ function calculateLevel(xp: number): number {
   return level
 }
 
+const STREAK_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
 /** Load streak from localStorage */
 function loadStreak(): StreakState {
   try {
+    if (typeof localStorage === 'undefined') return { current: 0, lastActiveDate: null }
     const raw = localStorage.getItem('lmc-streak')
-    if (raw) return safeJsonParse(raw, { current: 0, lastActiveDate: null })
+    if (raw) {
+      const parsed = safeJsonParse<unknown>(raw, null)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const p = parsed as Record<string, unknown>
+        const current =
+          typeof p.current === 'number' && Number.isFinite(p.current) && p.current >= 0
+            ? Math.min(100_000, Math.floor(p.current))
+            : 0
+        const lastActiveDate =
+          typeof p.lastActiveDate === 'string' && STREAK_DATE_RE.test(p.lastActiveDate)
+            ? p.lastActiveDate
+            : null
+        return { current, lastActiveDate }
+      }
+    }
   } catch { /* unavailable in test/SSR environments */ }
   return { current: 0, lastActiveDate: null }
 }

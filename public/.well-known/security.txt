@@ -1,0 +1,6 @@
+Contact: https://github.com/arnoldwender/wm-prototyp-live-music-coder/security/advisories/new
+Contact: mailto:info@wendermedia.com
+Expires: 2027-12-07T00:00:00.000Z
+Preferred-Languages: de, en, es
+Canonical: https://live-music-coder.pro/.well-known/security.txt
+Policy: https://github.com/arnoldwender/wm-prototyp-live-music-coder/blob/main/.github/SECURITY.md

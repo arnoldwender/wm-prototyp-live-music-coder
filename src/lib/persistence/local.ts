@@ -66,7 +66,9 @@ export function serializeProject(project: Project): string {
 export function safeJsonParse<T = unknown>(json: string, fallback: T): T {
   try {
     return JSON.parse(json, (key, value) => {
-      if (key === '__proto__' || key === 'constructor') throw new Error(`Forbidden key: ${key}`);
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        throw new Error(`Forbidden key: ${key}`);
+      }
       return value;
     }) as T;
   } catch {
@@ -80,7 +82,9 @@ const VALID_ENGINES = new Set(['strudel', 'tonejs', 'webaudio', 'midi']);
 /** Deserialize JSON to project with defaults for missing fields */
 export function deserializeProject(json: string): Project {
   const parsed = JSON.parse(json, (key, value) => {
-    if (key === '__proto__' || key === 'constructor') throw new Error(`Forbidden key in project JSON: ${key}`);
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      throw new Error(`Forbidden key in project JSON: ${key}`);
+    }
     return value;
   });
 

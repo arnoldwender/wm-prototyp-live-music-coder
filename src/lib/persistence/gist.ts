@@ -21,7 +21,55 @@
 
 import { Octokit } from '@octokit/rest'
 import type { Project } from '../../types/project'
-import { serializeProject, deserializeProject } from './local'
+import { serializeProject, deserializeProject, safeJsonParse } from './local'
+
+export interface SavedGist {
+  id: string
+  url: string
+  date: string
+}
+
+const GIST_ID_RE = /^[a-f0-9]{8,64}$/i
+
+/** Allowlist check: only credential-free HTTPS URLs on gist.github.com */
+export function isSafeGistUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'gist.github.com' &&
+      !parsed.username &&
+      !parsed.password
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Load and strictly validate saved Gist references from localStorage */
+export function loadSavedGists(): SavedGist[] {
+  try {
+    if (typeof localStorage === 'undefined') return []
+    const raw = localStorage.getItem('lmc-saved-gists')
+    if (!raw) return []
+    const parsed = safeJsonParse<unknown>(raw, [])
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((entry): entry is SavedGist => {
+      if (!entry || typeof entry !== 'object') return false
+      const candidate = entry as Record<string, unknown>
+      return (
+        typeof candidate.id === 'string' &&
+        GIST_ID_RE.test(candidate.id) &&
+        typeof candidate.url === 'string' &&
+        isSafeGistUrl(candidate.url) &&
+        typeof candidate.date === 'string' &&
+        !Number.isNaN(Date.parse(candidate.date))
+      )
+    })
+  } catch {
+    return []
+  }
+}
 
 /* Legacy storage keys scrubbed on load to protect returning users */
 const LEGACY_STORAGE_KEYS = [
