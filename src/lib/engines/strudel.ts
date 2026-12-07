@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Arnold Wender / Wender Media
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ──────────────────────────────────────────────────────────
    Strudel engine adapter — pattern-based live coding.
    Uses @strudel/core repl + scheduler for pattern evaluation.
@@ -12,13 +11,14 @@
 import { BaseEngine } from './base'
 import { clearKeyBindings, prepareStrudelCode } from '../strudel-extensions'
 import type { EngineType, EngineBlock, AudioNodeWrapper } from '../../types/engine'
+import type { StrudelReplInstance } from '../../types/strudel-repl'
 
 /** Strudel engine adapter.
  * Uses @strudel/core repl + scheduler for pattern evaluation.
  * Audio routed through superdough → shared AudioContext. */
 export class StrudelEngine extends BaseEngine {
   name: EngineType = 'strudel'
-  private replInstance: any = null
+  private replInstance: StrudelReplInstance | null = null
 
   async init(): Promise<void> {
     /* Use @strudel/web's initStrudel() — the all-in-one initializer.

@@ -8,12 +8,14 @@
  * Pattern/Hap/TimeSpan from @strudel/web (same instance as the REPL).
  * This guarantees the pattern integrates with the REPL's scheduler. */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import { getMasterGain, getSharedContext } from '../audio/context';
+import type { StrudelHap, StrudelPattern, StrudelCcRef } from '../../types/strudel-repl';
 
 /** Buffered MIDI haps per device, keyed by device name/index */
-const kHaps: Record<string, any[]> = {};
+const kHaps: Record<string, StrudelHap[]> = {};
+
+/** Per-note trigger timestamps to debounce controller/aftertouch bursts */
+const lastNoteTimestamps = new Map<string, number>();
 
 /* ── Shared OscillatorNode trigger ──
  *
@@ -127,15 +129,15 @@ export function playOscillatorNote(
  * `window.__lmcPlayNote(note, velocity)` after the synth UI fires. */
 if (typeof window !== 'undefined') {
   window.__lmcPlayNote = playOscillatorNote;
-  (window as any).__lmcSetOscillator = setLmcOscillatorType;
-  (window as any).__lmcSetFilter = setLmcFilter;
+  window.__lmcSetOscillator = setLmcOscillatorType;
+  window.__lmcSetFilter = setLmcFilter;
 }
 
 /** Track which devices have listeners attached */
 const attachedDevices = new Set<string>();
 
 /** Get the Strudel REPL reference */
-function getRepl(): any {
+function getRepl() {
   return window.__strudelRepl;
 }
 
@@ -146,7 +148,7 @@ function getRepl(): any {
  * @param device - Device index (0 = first), name string, or "*" for all
  * @returns async function: (noteLength?) => Pattern
  */
-export async function customMidikeys(device: number | string = 0): Promise<(noteLength?: number) => any> {
+export async function customMidikeys(device: number | string = 0): Promise<(noteLength?: number) => StrudelPattern> {
   /* Request MIDI access */
   if (!navigator.requestMIDIAccess) {
     throw new Error('Your browser does not support WebMIDI.');
@@ -176,7 +178,7 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
   /* Import Strudel core from @strudel/web — the REPL's instance (instance A).
    * This gives us the REAL getTriggerFunc/getPattern/getCps that have state
    * set by the running REPL, unlike @strudel/midi's instance B imports. */
-  const strudelWeb = await import('@strudel/web') as any;
+  const strudelWeb = await import('@strudel/web');
   const { Pattern, Hap, TimeSpan } = strudelWeb;
   const { composeNoteOn, isComposeModeActive } = await import('./compose-mode');
   /* Device key for hap buffer */
@@ -223,9 +225,9 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
       /* Throttle: skip if same note fired within 50ms (joystick/aftertouch spam) */
       const now_ms = Date.now();
       const lastKey = `${deviceKey}_${note}_last`;
-      const lastTime = (globalThis as any)[lastKey] ?? 0;
+      const lastTime = lastNoteTimestamps.get(lastKey) ?? 0;
       if (now_ms - lastTime < 50) return;
-      (globalThis as any)[lastKey] = now_ms;
+      lastNoteTimestamps.set(lastKey, now_ms);
 
       /* Composition mode: write notes to editor instead of playing sound */
       if (isComposeModeActive()) {
@@ -278,14 +280,14 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
   console.log(`[midi] Midi enabled! Using "${deviceName}".`);
 
   /* Return function that creates a Pattern from the hap buffer */
-  const kb = (noteLength: number = 0.5): any => {
-    return new Pattern(function queryMidiKeys(state: any) {
+  const kb = (noteLength: number = 0.5): StrudelPattern => {
+    return new Pattern(function queryMidiKeys(state: { span: { begin: number; end: number } }) {
       const begin = state.span.begin;
       const end = state.span.end;
 
       /* Collect haps that overlap the query window */
-      const result: any[] = [];
-      const remaining: any[] = [];
+      const result: StrudelHap[] = [];
+      const remaining: StrudelHap[] = [];
 
       for (const hap of kHaps[deviceKey]) {
         const hapTime = hap.whole?.begin ?? hap.part?.begin ?? 0;
@@ -313,7 +315,7 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
       kHaps[deviceKey] = remaining;
 
       return result;
-    });
+    }) as unknown as StrudelPattern;
   };
 
   return kb;
@@ -324,9 +326,8 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
  * This one works fine from @strudel/midi since CC reading doesn't need
  * getIsStarted(). But we provide a fallback just in case.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export async function customMidin(device?: number | string): Promise<(ccNum?: number) => any>;
-export async function customMidin(cc: number, min: number, max: number): Promise<any>;
+export async function customMidin(device?: number | string): Promise<(ccNum?: number) => StrudelCcRef>;
+export async function customMidin(cc: number, min: number, max: number): Promise<unknown>;
 /**
  * midin — CC knob reader, in two shapes.
  *
@@ -346,7 +347,7 @@ export async function customMidin(
   device: number | string = 0,
   min?: number,
   max?: number,
-): Promise<any> {
+): Promise<((ccNum?: number) => StrudelCcRef) | unknown> {
   if (min !== undefined || max !== undefined) {
     if (typeof device !== 'number' || min === undefined || max === undefined) {
       throw new Error('midin(cc, min, max) needs a numeric CC and both range bounds');
@@ -361,10 +362,10 @@ export async function customMidin(
   return customMidinForDevice(device);
 }
 
-async function customMidinForDevice(device: number | string = 0): Promise<(ccNum?: number) => any> {
+async function customMidinForDevice(device: number | string = 0): Promise<(ccNum?: number) => StrudelCcRef> {
   /* Try @strudel/midi's midin first — CC reading doesn't have the isStarted bug */
   try {
-    const { midin } = await import('@strudel/midi') as any;
+    const { midin } = await import('@strudel/midi');
     if (midin) return await midin(device);
   } catch { /* fallback below */ }
 
@@ -386,18 +387,18 @@ async function customMidinForDevice(device: number | string = 0): Promise<(ccNum
 
   console.log(`[midi] CC input enabled on "${target.name}".`);
 
-  const { ref } = await import('@strudel/web') as any;
+  const { ref } = await import('@strudel/web');
 
   /* Track active RAF loops per CC number — one loop per CC, never duplicated */
-  const pollMap = new Map<number, { rafId: number; r: any }>();
+  const pollMap = new Map<number, { rafId: number; r: StrudelCcRef }>();
 
   return (ccNum: number = 0) => {
     /* Reuse existing ref if already polling this CC number */
     const existing = pollMap.get(ccNum);
     if (existing) { existing.r.value = ccValues[ccNum] ?? 0; return existing.r; }
 
-    const r = ref(ccValues[ccNum] ?? 0);
-    const entry: { rafId: number; r: any } = { rafId: 0, r };
+    const r: StrudelCcRef = ref(ccValues[ccNum] ?? 0);
+    const entry: { rafId: number; r: StrudelCcRef } = { rafId: 0, r };
     const poll = () => {
       r.value = ccValues[ccNum] ?? 0;
       entry.rafId = requestAnimationFrame(poll);

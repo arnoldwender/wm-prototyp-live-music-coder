@@ -14,7 +14,7 @@ const TRAY_WAVEFORM_PNG_DATA_URL =
  * Create the system tray icon with context menu.
  * Click toggles window visibility. Context menu provides quick actions.
  */
-export function createTray(mainWindow: BrowserWindow): Tray {
+export function createTray(getMainWindow: () => BrowserWindow | null): Tray {
   const rawIcon = nativeImage.createFromDataURL(TRAY_WAVEFORM_PNG_DATA_URL)
   const icon = rawIcon.resize({ width: 16, height: 16 })
   if (process.platform === 'darwin') {
@@ -24,25 +24,30 @@ export function createTray(mainWindow: BrowserWindow): Tray {
   tray = new Tray(icon)
   tray.setToolTip('Live Music Coder')
 
+  const toggleVisible = (): void => {
+    const win = getMainWindow()
+    if (!win || win.isDestroyed()) return
+    if (win.isVisible()) {
+      win.hide()
+    } else {
+      win.show()
+      win.focus()
+    }
+  }
+
   // --- Build context menu ---
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Show / Hide',
-      click: () => {
-        if (mainWindow.isVisible()) {
-          mainWindow.hide()
-        } else {
-          mainWindow.show()
-          mainWindow.focus()
-        }
-      },
+      click: toggleVisible,
     },
     { type: 'separator' },
     {
       label: 'Play / Stop',
       click: () => {
-        if (!mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('menu:action', 'toggle-play')
+        const win = getMainWindow()
+        if (win && !win.isDestroyed()) {
+          win.webContents.send('menu:action', 'toggle-play')
         }
       },
     },
@@ -58,14 +63,7 @@ export function createTray(mainWindow: BrowserWindow): Tray {
   tray.setContextMenu(contextMenu)
 
   // --- Click toggles window visibility ---
-  tray.on('click', () => {
-    if (mainWindow.isVisible()) {
-      mainWindow.hide()
-    } else {
-      mainWindow.show()
-      mainWindow.focus()
-    }
-  })
+  tray.on('click', toggleVisible)
 
   return tray
 }

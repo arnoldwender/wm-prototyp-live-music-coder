@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Arnold Wender / Wender Media
 
 import { ipcMain, app, Notification } from 'electron'
+import { assertOwnIpcSender, type SenderOriginConfig } from '../url-guard'
 
 const MAX_NOTIFY_TITLE = 80
 const MAX_NOTIFY_BODY = 240
@@ -13,9 +14,10 @@ let lastNotifyAt = 0
  * Register app-level IPC handlers.
  * Provides version info, rate-limited notifications, and update triggers.
  */
-export function registerAppHandlers(): void {
+export function registerAppHandlers(originConfig: SenderOriginConfig): void {
   // --- Return app info to renderer ---
-  ipcMain.handle('app:info', () => {
+  ipcMain.handle('app:info', (event) => {
+    assertOwnIpcSender(event, originConfig)
     return {
       version: app.getVersion(),
       platform: process.platform,
@@ -25,7 +27,8 @@ export function registerAppHandlers(): void {
   })
 
   // --- Show native notification (type-checked, bounded, rate-limited) ---
-  ipcMain.on('app:notify', (_event, title: unknown, body: unknown) => {
+  ipcMain.on('app:notify', (event, title: unknown, body: unknown) => {
+    assertOwnIpcSender(event, originConfig)
     if (typeof title !== 'string' || typeof body !== 'string') return
     const now = Date.now()
     if (now - lastNotifyAt < MIN_NOTIFY_INTERVAL_MS) return
@@ -40,7 +43,8 @@ export function registerAppHandlers(): void {
   })
 
   // --- Trigger manual update check ---
-  ipcMain.on('app:check-update', () => {
+  ipcMain.on('app:check-update', (event) => {
+    assertOwnIpcSender(event, originConfig)
     app.emit('check-for-updates')
   })
 }

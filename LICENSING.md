@@ -57,7 +57,7 @@ These files integrate with `@strudel/*` packages or Strudel pattern/REPL structu
 | `src/lib/persistence/gist.ts`, `autosave.ts` | Gist & session autosave helpers coupled to editor state |
 | `src/lib/useInlinePlayer.ts`, `useMenuActions.ts` | Inline audio preview and menu evaluation hooks |
 | `src/data/sessions-library.ts` | Curated Strudel sessions library |
-| `src/types/strudel.d.ts` | Strudel type declarations |
+| `src/types/strudel.d.ts`, `src/types/strudel-repl.ts` | Strudel type declarations |
 
 ## Copyright
 

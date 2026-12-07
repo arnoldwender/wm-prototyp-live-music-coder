@@ -38,11 +38,18 @@ declare global {
     /** Play a single note — wired by PianorollVisualizer for pitch-drag audition
      *  (called with just the note) and by VirtualKeyboard (note + velocity). */
     __lmcPlayNote?: (midiNote: number, velocity?: number, oscType?: OscillatorType) => void;
+    __lmcSetOscillator?: (type: OscillatorType) => void;
+    __lmcSetFilter?: (type: BiquadFilterType, cutoff: number, resonance: number) => void;
+    __lmcMidiProfile?: string;
+    midimaps?: Record<string, unknown>;
 
     /** Strudel global helpers registered via evalScope in strudel-extensions.ts.
      *  Our custom midikeys/midin (strudel-keys.ts) take an optional device id. */
     midikeys?: (device?: string | number) => Promise<unknown>;
-    midin?: (device?: string | number) => Promise<unknown>;
+    midin?: {
+      (device?: string | number): Promise<(ccNum?: number) => unknown>;
+      (cc: number, min: number, max: number): Promise<unknown>;
+    };
     sliderWithID?: (id: string, value?: number, min?: number, max?: number, step?: number) => unknown;
     slider?: (value?: number, min?: number, max?: number, step?: number) => unknown;
   }

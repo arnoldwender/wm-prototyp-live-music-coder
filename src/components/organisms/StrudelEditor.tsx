@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Arnold Wender / Wender Media
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* Strudel editor — integrates @strudel/codemirror for slider widgets,
  * pattern highlighting, and full REPL features alongside custom CM6. */
 
@@ -18,6 +17,7 @@ import { setStrudelCM, syncWidgetsAfterEval } from '../../lib/editor/inline-widg
 import { Button, Tooltip } from '../atoms';
 import { ErrorBar } from '../molecules/ErrorBar';
 import SynthPanel from './SynthPanel';
+import type { StrudelReplInstance } from '../../types/strudel-repl';
 /* Side-effect import — registers window.__lmcPlayNote / __lmcSetOscillator */
 import '../../lib/midi/strudel-keys';
 import { Play, Square, Loader2, RotateCcw, Download, Piano, ChevronDown, PenLine, Volume2 } from 'lucide-react';
@@ -50,9 +50,9 @@ export function StrudelEditor() {
   const { t } = useTranslation();
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const replRef = useRef<any>(null);
+  const replRef = useRef<StrudelReplInstance | null>(null);
   const animFrameRef = useRef<number | null>(null);
-  const strudelExtRef = useRef<any>(null);
+  const strudelExtRef = useRef<typeof import('@strudel/codemirror') | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -212,8 +212,8 @@ export function StrudelEditor() {
         void import('../../data/midi-devices').then(({ detectDeviceProfile, generateStrudelMidimap }) => {
           const profile = detectDeviceProfile(name);
           const midimap = generateStrudelMidimap(profile);
-          (globalThis as any).midimaps = { ...(globalThis as any).midimaps, [profile.id]: midimap };
-          (globalThis as any).__lmcMidiProfile = profile.id;
+          window.midimaps = { ...window.midimaps, [profile.id]: midimap };
+          window.__lmcMidiProfile = profile.id;
           console.log(`[midi] profile "${profile.id}" loaded for "${name}"`, midimap);
         }).catch(() => { /* profile data unavailable — MIDI still works raw */ });
       };
@@ -277,7 +277,9 @@ export function StrudelEditor() {
                   replRef.current.state.widgets = meta.widgets ?? [];
                   replRef.current.state.miniLocations = meta.miniLocations ?? [];
                 }
-                syncWidgetsAfterEval(view, replRef.current);
+                if (replRef.current) {
+                  syncWidgetsAfterEval(view, replRef.current);
+                }
               });
             }
           },
@@ -310,7 +312,7 @@ export function StrudelEditor() {
          * Our custom midikeys uses the raw Web MIDI API (proven to work)
          * and constructs Patterns from @strudel/web (same instance as REPL). */
         try {
-          const { evalScope } = await import('@strudel/web') as any;
+          const { evalScope } = await import('@strudel/web');
           await evalScope(import('@strudel/midi'));
           console.log('[StrudelEditor] @strudel/midi loaded (CC, .midi() output)');
         } catch (e) {
@@ -635,12 +637,13 @@ export function StrudelEditor() {
               for (const loc of hap.context.locations) {
                 if (typeof loc.start === 'number' && typeof loc.end === 'number') {
                   ranges.push({ from: loc.start, to: loc.end });
-                } else if (loc.start?.line !== undefined) {
+                } else if (typeof loc.start === 'object' && loc.start !== null && loc.start.line !== undefined) {
+                  const endLoc = typeof loc.end === 'object' && loc.end !== null ? loc.end : undefined;
                   const doc = view.state.doc;
                   const startLine = Math.min(loc.start.line, doc.lines);
-                  const endLine = Math.min(loc.end?.line ?? startLine, doc.lines);
+                  const endLine = Math.min(endLoc?.line ?? startLine, doc.lines);
                   const from = doc.line(startLine).from + (loc.start.column ?? 0);
-                  const to = doc.line(endLine).from + (loc.end?.column ?? doc.line(endLine).length);
+                  const to = doc.line(endLine).from + (endLoc?.column ?? doc.line(endLine).length);
                   ranges.push({ from, to });
                 }
               }
