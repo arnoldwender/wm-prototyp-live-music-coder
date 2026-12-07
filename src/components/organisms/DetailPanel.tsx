@@ -13,20 +13,14 @@ import { useAppStore } from '../../lib/store';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { SampleBrowser, ReferencePanel, ConsolePanel, SettingsPanel } from './SidePanel';
 import { MidiPanel } from './MidiPanel';
-import { loadFromGist, clearEphemeralWebToken } from '../../lib/persistence/gist';
-import { safeJsonParse } from '../../lib/persistence/local';
-
-/* Saved Gists list — reads from localStorage */
-interface SavedGist { id: string; url: string; date: string }
+import { loadFromGist, clearEphemeralWebToken, loadSavedGists, type SavedGist } from '../../lib/persistence/gist';
 
 function SavedGistsList() {
   const { t } = useTranslation();
   /* Read during the initial render rather than from an effect: the effect
    * version painted the "no saved gists yet" empty state for one frame and
    * then replaced it, which reads as a flash on every open. */
-  const [gists] = useState<SavedGist[]>(
-    () => safeJsonParse(localStorage.getItem('lmc-saved-gists') || '[]', []) as SavedGist[],
-  );
+  const [gists] = useState<SavedGist[]>(() => loadSavedGists());
   const [loading, setLoading] = useState<string | null>(null);
 
   const handleLoad = async (gistId: string) => {

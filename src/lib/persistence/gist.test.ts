@@ -10,6 +10,8 @@ import {
   clearStoredToken,
   purgeLegacyGistStorage,
   parseGistId,
+  isSafeGistUrl,
+  loadSavedGists,
 } from './gist'
 
 function ensureStorage(): void {
@@ -85,6 +87,25 @@ describe('Gist token isolation & legacy scrubbing', () => {
     expect(parseGistId('https://gist.github.com/arnoldwender/a1b2c3d4e5f6')).toBe('a1b2c3d4e5f6')
     expect(parseGistId('a1b2c3d4e5f6')).toBe('a1b2c3d4e5f6')
     expect(parseGistId('not-a-valid-id!')).toBeNull()
+  })
+
+  it('validates Gist URLs against https://gist.github.com and filters poisoned localStorage entries', () => {
+    expect(isSafeGistUrl('https://gist.github.com/arnoldwender/a1b2c3d4e5f6')).toBe(true)
+    expect(isSafeGistUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeGistUrl('https://evil.example/arnoldwender/a1b2c3d4e5f6')).toBe(false)
+    expect(isSafeGistUrl('https://user:pass@gist.github.com/arnoldwender/a1b2c3d4e5f6')).toBe(false)
+
+    localStorage.setItem('lmc-saved-gists', JSON.stringify([
+      { id: 'a1b2c3d4e5f6', url: 'https://gist.github.com/arnoldwender/a1b2c3d4e5f6', date: '2026-12-07T00:00:00Z' },
+      { id: 'deadbeef1234', url: 'javascript:alert(1)', date: '2026-12-07T00:00:00Z' },
+      { id: 'bad id!', url: 'https://gist.github.com/arnoldwender/a1b2c3d4e5f6', date: '2026-12-07T00:00:00Z' },
+      { id: 'cafe1234abcd', url: 'https://phishing.example/gist', date: '2026-12-07T00:00:00Z' },
+      null,
+    ]))
+
+    const loaded = loadSavedGists()
+    expect(loaded).toHaveLength(1)
+    expect(loaded[0].id).toBe('a1b2c3d4e5f6')
   })
 
   it('delegates Electron clipboard token import without exposing the secret to the renderer', async () => {

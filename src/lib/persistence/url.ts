@@ -7,6 +7,8 @@
 
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import type { EngineType } from '../../types/engine';
+import { safeJsonParse } from './local';
+import { DEFAULT_BPM, MAX_BPM, MIN_BPM } from '../constants';
 
 /** Valid engine identifiers — used to validate URL-decoded data */
 const VALID_ENGINES: readonly EngineType[] = ['strudel', 'tonejs', 'webaudio', 'midi'] as const;
@@ -30,15 +32,22 @@ export function decodeFromUrl(hash: string): UrlShareData | null {
     const json = decompressFromEncodedURIComponent(hash);
     if (!json) return null;
     if (json.length > 65536) return null; // 64KB cap — prevents memory DoS via crafted compressed payload
-    const parsed = JSON.parse(json);
-    if (!parsed.code && parsed.code !== '') return null;
+    const parsed = safeJsonParse<unknown>(json, null);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const p = parsed as Record<string, unknown>;
+    if (typeof p.code !== 'string') return null;
     /* Validate engine is a known EngineType — fall back to strudel for unknown values */
-    const engine: EngineType = VALID_ENGINES.includes(parsed.engine)
-      ? parsed.engine
-      : 'strudel';
+    const engine: EngineType =
+      typeof p.engine === 'string' && VALID_ENGINES.includes(p.engine as EngineType)
+        ? (p.engine as EngineType)
+        : 'strudel';
+    const bpm =
+      typeof p.bpm === 'number' && Number.isFinite(p.bpm)
+        ? Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(p.bpm)))
+        : DEFAULT_BPM;
     return {
-      code: parsed.code ?? '',
-      bpm: parsed.bpm ?? 120,
+      code: p.code,
+      bpm,
       engine,
     };
   } catch {

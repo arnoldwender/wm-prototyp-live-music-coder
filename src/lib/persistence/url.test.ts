@@ -2,6 +2,7 @@
    Copyright (c) 2026 Arnold Wender / Wender Media
    ────────────────────────────────────────────────────────── */
 import { describe, it, expect } from 'vitest';
+import { compressToEncodedURIComponent } from 'lz-string';
 import { encodeToUrl, decodeFromUrl, type UrlShareData } from './url';
 
 describe('URL sharing', () => {
@@ -38,5 +39,20 @@ describe('URL sharing', () => {
     const data: UrlShareData = { code: longCode, bpm: 120, engine: 'strudel' };
     const hash = encodeToUrl(data);
     expect(hash.length).toBeLessThan(longCode.length);
+  });
+
+  it('rejects prototype-polluted or malformed URL payloads and clamps finite bpm', () => {
+    const protoPayload = compressToEncodedURIComponent('{"__proto__":{"polluted":true},"code":"s(\\"bd\\")","bpm":120}');
+    expect(decodeFromUrl(protoPayload)).toBeNull();
+
+    const wrongCodePayload = compressToEncodedURIComponent('{"code":123,"bpm":120,"engine":"strudel"}');
+    expect(decodeFromUrl(wrongCodePayload)).toBeNull();
+
+    const nanBpmPayload = compressToEncodedURIComponent('{"code":"s(\\"bd\\")","bpm":"fast","engine":"invalid"}');
+    const decoded = decodeFromUrl(nanBpmPayload);
+    expect(decoded).toEqual({ code: 's("bd")', bpm: 120, engine: 'strudel' });
+
+    const outOfRangeBpm = compressToEncodedURIComponent('{"code":"s(\\"bd\\")","bpm":99999,"engine":"tonejs"}');
+    expect(decodeFromUrl(outOfRangeBpm)?.bpm).toBe(300);
   });
 });

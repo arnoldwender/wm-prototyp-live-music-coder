@@ -20,9 +20,11 @@ import {
   saveToGist,
   loadFromGist,
   parseGistId,
+  loadSavedGists,
+  isSafeGistUrl,
+  type SavedGist,
 } from '../../lib/persistence/gist'
 import { getOrchestrator } from '../../lib/orchestrator'
-import { safeJsonParse } from '../../lib/persistence/local'
 import { isElectron } from '../../lib/platform'
 import { Button } from '../atoms'
 import type { Project } from '../../types/project'
@@ -45,14 +47,7 @@ export function GistDialog({ onClose }: GistDialogProps) {
   /* Secret by default. The GitHub API fixes visibility at creation time, so this
      applies to NEW gists only — it is not an editable property afterwards. */
   const [isPublic, setIsPublic] = useState(false)
-  const [savedGists, setSavedGists] = useState<{ id: string; url: string; date: string }[]>(() => {
-    try {
-      const raw = localStorage.getItem('lmc-saved-gists') || '[]'
-      return safeJsonParse(raw, [])
-    } catch {
-      return []
-    }
-  })
+  const [savedGists, setSavedGists] = useState<SavedGist[]>(() => loadSavedGists())
 
   const backdropRef = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -411,7 +406,7 @@ export function GistDialog({ onClose }: GistDialogProps) {
         {status && (
           <div role="status" aria-live="polite" className="text-center" style={{ marginBottom: 'var(--space-3)' }}>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)' }}>{status}</p>
-            {gistUrl && (
+            {gistUrl && isSafeGistUrl(gistUrl) && (
               <a
                 href={gistUrl}
                 target="_blank"

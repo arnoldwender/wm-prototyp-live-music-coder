@@ -38,11 +38,35 @@ const attachedInputs = new Set<string>()
 
 /* ───────────── persistence helpers ───────────── */
 
-/** Load mappings from localStorage */
+const VALID_PARAM_RE = /^[a-zA-Z0-9_-]{1,64}$/
+
+/** Load and validate mappings from localStorage */
 function loadMappings(): Record<string, number> {
-  const raw = localStorage.getItem(STORAGE_KEY)
-  if (raw) return safeJsonParse<Record<string, number>>(raw, {})
-  return {}
+  try {
+    if (typeof localStorage === 'undefined') return {}
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = safeJsonParse<unknown>(raw, null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const result: Record<string, number> = {}
+    for (const [key, val] of Object.entries(parsed)) {
+      if (
+        VALID_PARAM_RE.test(key) &&
+        key !== '__proto__' &&
+        key !== 'constructor' &&
+        key !== 'prototype' &&
+        typeof val === 'number' &&
+        Number.isInteger(val) &&
+        val >= 0 &&
+        val <= 127
+      ) {
+        result[key] = val
+      }
+    }
+    return result
+  } catch {
+    return {}
+  }
 }
 
 /** Save current mappings to localStorage */
