@@ -37,7 +37,6 @@ function Editor() {
   const updateFileCode = useAppStore((s) => s.updateFileCode)
   const setBpm = useAppStore((s) => s.setBpm)
   const setDefaultEngine = useAppStore((s) => s.setDefaultEngine)
-  const checkStreak = useAppStore((s) => s.checkStreak)
   const untrustedCodePending = useAppStore((s) => s.untrustedCodePending)
   const setUntrustedCodePending = useAppStore((s) => s.setUntrustedCodePending)
 
@@ -47,7 +46,7 @@ function Editor() {
   /* The page's title, description and canonical are set by the route wrapper,
      src/pages/EditorPage.tsx, which the prerender renders without this IDE. */
 
-  /* On mount: check streak, load shared code, or show template selector.
+  /* On mount: load shared code or show onboarding/template selector.
    *
    *  Shared code can arrive from two channels:
    *    1. `location.state.share` — set by first-party in-app navigation from
@@ -57,8 +56,6 @@ function Editor() {
    *       are untrusted and activate `untrustedCodePending` until reviewed.
    */
   useEffect(() => {
-    checkStreak()
-
     const stateShare = (location.state as { share?: UrlShareData } | null)?.share
     const shared = stateShare ?? readShareFromUrl()
     if (shared) {

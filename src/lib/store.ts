@@ -362,6 +362,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const s = get()
     const newEvals = s.sessionStats.evaluations + 1
     set({ sessionStats: { ...s.sessionStats, evaluations: newEvals } })
+    s.checkStreak()
   },
 
   /* --- Transport actions --- */

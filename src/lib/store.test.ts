@@ -90,4 +90,14 @@ describe('useAppStore', () => {
     useAppStore.getState().setVisualizerHeight(50)
     expect(useAppStore.getState().layout.visualizerHeight).toBe(50)
   })
+
+  it('does not write lmc-streak until user evaluates code via incrementEval', () => {
+    localStorage.removeItem('lmc-streak')
+    expect(localStorage.getItem('lmc-streak')).toBeNull()
+
+    useAppStore.getState().incrementEval()
+    expect(useAppStore.getState().sessionStats.evaluations).toBe(1)
+    expect(useAppStore.getState().streak.current).toBeGreaterThanOrEqual(1)
+    expect(localStorage.getItem('lmc-streak')).not.toBeNull()
+  })
 })

@@ -8,7 +8,7 @@
    collapsed state in localStorage.
    ────────────────────────────────────────────────────────── */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, Piano } from 'lucide-react'
 import VirtualKeyboard from '../atoms/VirtualKeyboard'
@@ -85,13 +85,14 @@ function SynthPanel({
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState<boolean>(() => loadCollapsed())
 
-  /* Sync to localStorage whenever the collapsed state changes */
-  useEffect(() => {
-    saveCollapsed(collapsed)
-  }, [collapsed])
-
-  /* Header toggle — pure UI handler */
-  const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), [])
+  /* Header toggle — persists only on explicit user interaction */
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((c) => {
+      const next = !c
+      saveCollapsed(next)
+      return next
+    })
+  }, [])
 
   /* Don't render anything if no MIDI device is connected — parent gates this
    * but we double-check so the panel is safe to drop into any layout. */
