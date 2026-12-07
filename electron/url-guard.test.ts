@@ -5,7 +5,7 @@
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createExternalUrlGate, describeExternalUrl, isOwnAppUrl } from './url-guard'
+import { assertOwnIpcSender, createExternalUrlGate, describeExternalUrl, isOwnAppUrl } from './url-guard'
 
 describe('isOwnAppUrl', () => {
   const rendererDir = path.resolve('/opt/live-music-coder/dist')
@@ -30,11 +30,20 @@ describe('isOwnAppUrl', () => {
     expect(isOwnAppUrl('http://localhost:5173/editor', rendererDir, 'http://localhost:5173')).toBe(true)
     expect(isOwnAppUrl('http://localhost:9999/editor', rendererDir, 'http://localhost:5173')).toBe(false)
   })
+
+  it('asserts senderFrame URL for IPC handlers', () => {
+    const config = { rendererDir, devOrigin: null }
+    const ownFrame = { url: `${pathToFileURL(path.join(rendererDir, 'index.html')).href}#/editor` }
+    expect(() => assertOwnIpcSender({ senderFrame: ownFrame }, config)).not.toThrow()
+    expect(() => assertOwnIpcSender({ senderFrame: { url: 'https://evil.example/' } }, config)).toThrow()
+    expect(() => assertOwnIpcSender({ senderFrame: null }, config)).toThrow()
+  })
 })
 
 describe('createExternalUrlGate', () => {
-  it('allows valid https/mailto links up to the burst limit and blocks javascript:/file:/credentials', () => {
+  it('allows valid https/mailto links up to the burst limit and blocks http:/javascript:/file:/credentials', () => {
     const allow = createExternalUrlGate(2, 10_000)
+    expect(allow('http://example.com')).toBeNull()
     expect(allow('javascript:alert(1)')).toBeNull()
     expect(allow('file:///etc/passwd')).toBeNull()
     expect(allow('https://user:pass@evil.example/')).toBeNull()

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Arnold Wender / Wender Media
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ──────────────────────────────────────────────────────────
    useInlinePlayer — shared hook for playing audio patterns
    inline (without navigating to the editor). Works for all
@@ -9,10 +8,11 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { EngineType } from '../types/engine';
+import type { StrudelReplInstance } from '../types/strudel-repl';
 
 export function useInlinePlayer() {
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const replRef = useRef<any>(null);
+  const replRef = useRef<StrudelReplInstance | null>(null);
 
   const stopAll = useCallback(async () => {
     try { replRef.current?.stop() } catch { /* ok */ }
@@ -43,14 +43,16 @@ export function useInlinePlayer() {
 
     try {
       if (engine === 'strudel') {
-        if (!replRef.current) {
+        let repl = replRef.current;
+        if (!repl) {
           const { initStrudel } = await import('@strudel/web');
           /* Put superdough on the app's shared AudioContext before the REPL is built. */
           await (await import('./audio/context')).adoptSharedContextForStrudel();
-          replRef.current = await initStrudel();
+          repl = await initStrudel();
+          replRef.current = repl;
           try {
             const { loadDefaultDirtSamples } = await import('./audio/defaultSamples');
-            await loadDefaultDirtSamples(replRef.current);
+            await loadDefaultDirtSamples(repl);
           } catch { /* ok */ }
         }
         try {
@@ -58,7 +60,7 @@ export function useInlinePlayer() {
           const ctx = getAudioContext();
           if (ctx?.state === 'suspended') await ctx.resume();
         } catch { /* ok */ }
-        await replRef.current.evaluate(code, true);
+        await repl.evaluate(code, true);
 
       } else if (engine === 'tonejs') {
         const Tone = await import('tone');
@@ -72,10 +74,10 @@ export function useInlinePlayer() {
         const ctx = getSharedContext();
         const mg = getMasterGain();
         const ctxProxy = new Proxy(ctx, {
-          get(target: any, prop: string) {
+          get(target: AudioContext, prop: string | symbol) {
             if (prop === 'destination') return mg;
-            const val = target[prop];
-            return typeof val === 'function' ? val.bind(target) : val;
+            const val: unknown = Reflect.get(target, prop, target);
+            return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val;
           }
         });
         /* Strip user's new AudioContext() and pass masterGain as alias for ctx.destination */

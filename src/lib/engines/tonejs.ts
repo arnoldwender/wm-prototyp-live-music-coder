@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Arnold Wender / Wender Media
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ──────────────────────────────────────────────────────────
    Tone.js engine adapter — high-level synths and effects.
    Uses shared AudioContext + connects Tone's Destination to
@@ -13,6 +12,9 @@ import type { EngineType, EngineBlock, AudioNodeWrapper } from '../../types/engi
 import { getSharedContext, getMasterGain, getMasterAnalyser } from '../audio/context'
 import { resetStrudelTap } from '../audio/strudel-tap'
 
+interface ToneSynthWithOutput {
+  output: AudioNode
+}
 /** Tone.js engine adapter. */
 export class ToneJsEngine extends BaseEngine {
   name: EngineType = 'tonejs'
@@ -57,7 +59,7 @@ export class ToneJsEngine extends BaseEngine {
     const synthType = block.params.synthType?.value ?? 0
     const synth = this.createSynth(synthType)
 
-    const rawOutput = (synth as any).output as AudioNode
+    const rawOutput = (synth as unknown as ToneSynthWithOutput).output
     rawOutput.connect(getMasterGain())
 
     const wrapper: AudioNodeWrapper = {
@@ -124,16 +126,17 @@ export class ToneJsEngine extends BaseEngine {
     this.Tone = null
   }
 
-  private createSynth(type: number): any {
+  private createSynth(type: number): ToneSynthWithOutput {
     if (!this.Tone) throw new Error('Tone.js not initialized')
-    const synthMap: Record<number, () => any> = {
-      0: () => new this.Tone!.Synth(),
-      1: () => new this.Tone!.FMSynth(),
-      2: () => new this.Tone!.AMSynth(),
-      3: () => new this.Tone!.MonoSynth(),
-      4: () => new this.Tone!.MembraneSynth(),
-      5: () => new this.Tone!.MetalSynth(),
-      6: () => new this.Tone!.PluckSynth(),
+    const Tone = this.Tone
+    const synthMap: Record<number, () => ToneSynthWithOutput> = {
+      0: () => new Tone.Synth() as unknown as ToneSynthWithOutput,
+      1: () => new Tone.FMSynth() as unknown as ToneSynthWithOutput,
+      2: () => new Tone.AMSynth() as unknown as ToneSynthWithOutput,
+      3: () => new Tone.MonoSynth() as unknown as ToneSynthWithOutput,
+      4: () => new Tone.MembraneSynth() as unknown as ToneSynthWithOutput,
+      5: () => new Tone.MetalSynth() as unknown as ToneSynthWithOutput,
+      6: () => new Tone.PluckSynth() as unknown as ToneSynthWithOutput,
     }
     return (synthMap[type] ?? synthMap[0])()
   }

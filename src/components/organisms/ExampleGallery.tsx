@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* SPDX-License-Identifier: AGPL-3.0-or-later
    Copyright (c) 2026 Arnold Wender / Wender Media
    ──────────────────────────────────────────────────────────
@@ -14,6 +13,7 @@ import { motion } from 'framer-motion'
 import { STARTER_TEMPLATES, getCategories, getTemplatesByCategory } from '../../data/templates'
 import { useIsClient } from '../../lib/useIsClient'
 import Icon from '../atoms/Icon'
+import type { StrudelReplInstance } from '../../types/strudel-repl'
 
 const ENGINE_DOT_COLORS: Record<string, string> = {
   strudel: 'var(--color-strudel)',
@@ -28,7 +28,7 @@ export function ExampleGallery() {
   const categories = getCategories()
   const [activeCategory, setActiveCategory] = useState(categories[0])
   const [playingId, setPlayingId] = useState<string | null>(null)
-  const replRef = useRef<any>(null)
+  const replRef = useRef<StrudelReplInstance | null>(null)
   /* No fade-in in the prerender and the hydration pass — see fadeUp in HeroSection */
   const animateIn = useIsClient()
 
@@ -87,14 +87,16 @@ export function ExampleGallery() {
     try {
       if (template.engine === 'strudel') {
         /* Lazy-init Strudel REPL */
-        if (!replRef.current) {
+        let repl = replRef.current
+        if (!repl) {
           const { initStrudel } = await import('@strudel/web')
           /* Put superdough on the app's shared AudioContext before the REPL is built. */
           await (await import('../../lib/audio/context')).adoptSharedContextForStrudel()
-          replRef.current = await initStrudel()
+          repl = await initStrudel()
+          replRef.current = repl
           try {
             const { loadDefaultDirtSamples } = await import('../../lib/audio/defaultSamples')
-            await loadDefaultDirtSamples(replRef.current)
+            await loadDefaultDirtSamples(repl)
           } catch { /* samples may fail */ }
         }
         try {
@@ -102,7 +104,7 @@ export function ExampleGallery() {
           const ctx = getAudioContext()
           if (ctx?.state === 'suspended') await ctx.resume()
         } catch { /* ok */ }
-        await replRef.current.evaluate(template.code, true)
+        await repl.evaluate(template.code, true)
 
       } else if (template.engine === 'tonejs') {
         /* Lazy-init Tone.js */
@@ -120,10 +122,10 @@ export function ExampleGallery() {
         const ctx = getSharedContext()
         const mg = getMasterGain()
         const ctxProxy = new Proxy(ctx, {
-          get(target: any, prop: string) {
+          get(target: AudioContext, prop: string | symbol) {
             if (prop === 'destination') return mg
-            const val = target[prop]
-            return typeof val === 'function' ? val.bind(target) : val
+            const val: unknown = Reflect.get(target, prop, target)
+            return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val
           }
         })
         await Function('ctx', `"use strict"; return (async () => { ${template.code} })()`)(ctxProxy)

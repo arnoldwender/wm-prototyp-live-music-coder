@@ -22,7 +22,7 @@ const INITIAL_DELAY_MS = 5000
  * Checks on launch (after 5s delay) and every 4 hours.
  * Shows a dialog when an update is downloaded.
  */
-export function initUpdater(mainWindow: BrowserWindow): void {
+export function initUpdater(getMainWindow: () => BrowserWindow | null): void {
   // Configure logging
   autoUpdater.logger = log
 
@@ -33,8 +33,9 @@ export function initUpdater(mainWindow: BrowserWindow): void {
   // --- Update available: notify renderer ---
   autoUpdater.on('update-available', (info) => {
     log.info(`Update available: ${info.version}`)
-    if (!mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('app:update-available', info.version)
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('app:update-available', info.version)
     }
   })
 
@@ -53,20 +54,22 @@ export function initUpdater(mainWindow: BrowserWindow): void {
   autoUpdater.on('update-downloaded', (info) => {
     log.info(`Update downloaded: ${info.version}`)
     offeredVersion = info.version
-    dialog
-      .showMessageBox(mainWindow, {
-        type: 'info',
-        title: 'Update Ready',
-        message: `Version ${info.version} has been downloaded. Restart now to install?`,
-        buttons: ['Restart', 'Later'],
-        defaultId: 0,
-        cancelId: 1,
-      })
-      .then(({ response }) => {
-        if (response === 0) {
-          autoUpdater.quitAndInstall()
-        }
-      })
+    const win = getMainWindow()
+    const options: Electron.MessageBoxOptions = {
+      type: 'info',
+      title: 'Update Ready',
+      message: `Version ${info.version} has been downloaded. Restart now to install?`,
+      buttons: ['Restart', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    }
+    const prompt =
+      win && !win.isDestroyed() ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)
+    void prompt.then(({ response }) => {
+      if (response === 0) {
+        autoUpdater.quitAndInstall()
+      }
+    })
   })
 
   // --- Error handling ---
@@ -90,11 +93,12 @@ export function initUpdater(mainWindow: BrowserWindow): void {
     if (!shouldNotify(kind, offeredVersion !== null)) return
 
     const message = failureMessage(kind, offeredVersion)
-    if (!message || failureReported || mainWindow.isDestroyed()) return
+    const win = getMainWindow()
+    if (!message || failureReported || !win || win.isDestroyed()) return
     failureReported = true
 
-    dialog
-      .showMessageBox(mainWindow, {
+    void dialog
+      .showMessageBox(win, {
         type: 'warning',
         title: 'Update Failed',
         message,

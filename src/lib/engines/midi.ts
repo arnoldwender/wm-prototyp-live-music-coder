@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Arnold Wender / Wender Media
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ──────────────────────────────────────────────────────────
    MIDI engine adapter — external MIDI device output.
    Sends note/CC data to external MIDI devices via WebMIDI.
@@ -10,23 +9,35 @@
 import { BaseEngine } from './base'
 import type { EngineType, EngineBlock, AudioNodeWrapper } from '../../types/engine'
 
+interface WebMidiOutputLike {
+  id: string
+  name: string
+  playNote: (note: string, options?: { duration?: number; attack?: number }) => void
+  sendControlChange: (controller: number, value: number, channel?: number) => void
+}
+
+interface WebMidiApiLike {
+  outputs: WebMidiOutputLike[]
+  disable: () => void
+}
+
 /** MIDI output-only engine adapter.
  * Sends note/CC data to external MIDI devices via WebMIDI.
  * Does NOT produce audio — output-only in v1. */
 export class MidiEngine extends BaseEngine {
   name: EngineType = 'midi'
-  private WebMidi: any = null
-  private selectedOutput: any = null
+  private WebMidi: WebMidiApiLike | null = null
+  private selectedOutput: WebMidiOutputLike | null = null
 
   async init(): Promise<void> {
     try {
       const { WebMidi } = await import('webmidi')
       await WebMidi.enable()
-      this.WebMidi = WebMidi
+      this.WebMidi = WebMidi as unknown as WebMidiApiLike
 
       /* Auto-select first available output */
-      if (WebMidi.outputs.length > 0) {
-        this.selectedOutput = WebMidi.outputs[0]
+      if (this.WebMidi.outputs.length > 0) {
+        this.selectedOutput = this.WebMidi.outputs[0]
       }
     } catch (err) {
       console.warn('[MIDI] WebMIDI not available:', err)
@@ -36,7 +47,7 @@ export class MidiEngine extends BaseEngine {
   /** Get list of available MIDI outputs */
   getOutputs(): { id: string; name: string }[] {
     if (!this.WebMidi) return []
-    return this.WebMidi.outputs.map((out: any) => ({
+    return this.WebMidi.outputs.map((out) => ({
       id: out.id,
       name: out.name,
     }))

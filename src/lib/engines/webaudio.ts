@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Arnold Wender / Wender Media
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ──────────────────────────────────────────────────────────
    Web Audio engine adapter — raw Web Audio API access.
    Tracks all created sources/nodes so they can be stopped
@@ -49,20 +48,21 @@ export class WebAudioEngine extends BaseEngine {
 
     /* Proxy ctx: intercept .destination → masterGain, and track created sources */
     const ctxProxy = new Proxy(ctx, {
-      get(target, prop) {
+      get(target: AudioContext, prop: string | symbol) {
         if (prop === 'destination') return masterGain
 
         /* Intercept createOscillator/createBufferSource to track sources */
         if (prop === 'createOscillator' || prop === 'createBufferSource' || prop === 'createConstantSource') {
-          return (...args: any[]) => {
-            const source = (target as any)[prop](...args)
+          const factory = Reflect.get(target, prop, target) as (...args: unknown[]) => AudioScheduledSourceNode
+          return (...args: unknown[]) => {
+            const source = factory.apply(target, args)
             activeSources.push(source)
             return source
           }
         }
 
-        const val = (target as any)[prop]
-        return typeof val === 'function' ? val.bind(target) : val
+        const val: unknown = Reflect.get(target, prop, target)
+        return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val
       }
     })
 

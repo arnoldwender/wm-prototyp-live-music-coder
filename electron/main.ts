@@ -8,7 +8,7 @@ import log from 'electron-log'
 import { appStore } from './store'
 import { registerFileHandlers, MAX_PROJECT_BYTES } from './ipc/file'
 import { registerAudioHandlers } from './ipc/audio'
-import { registerWindowHandlers, closeAllPopouts } from './ipc/window'
+import { registerWindowHandlers, attachWindowFullscreenListeners, closeAllPopouts } from './ipc/window'
 import { registerAppHandlers } from './ipc/app'
 import { registerGistHandlers } from './ipc/gist'
 import { createMenu } from './menu'
@@ -18,6 +18,8 @@ import { createExternalUrlGate, describeExternalUrl, isOwnAppUrl } from './url-g
 
 // --- Track whether the app is truly quitting vs minimize-to-tray ---
 let isQuitting = false
+let mainWindow: BrowserWindow | null = null
+const getMainWindow = (): BrowserWindow | null => mainWindow
 
 const isDebug =
   process.argv.includes('--lmc-debug') || !!process.env['LMC_DEBUG']
@@ -82,7 +84,7 @@ function createWindow(): BrowserWindow {
   const defaultWidth = 1280
   const defaultHeight = 800
 
-  const mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: savedBounds?.width ?? defaultWidth,
     height: savedBounds?.height ?? defaultHeight,
     x: savedBounds?.x ?? undefined,
@@ -105,32 +107,60 @@ function createWindow(): BrowserWindow {
     },
   })
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+  win.on('ready-to-show', () => {
+    win.show()
   })
 
-  const saveBounds = (): void => {
-    if (!mainWindow.isMaximized() && !mainWindow.isFullScreen()) {
-      appStore.set('windowBounds', mainWindow.getBounds())
+  let boundsTimer: ReturnType<typeof setTimeout> | null = null
+  const persistBoundsNow = (): void => {
+    if (boundsTimer) {
+      clearTimeout(boundsTimer)
+      boundsTimer = null
+    }
+    if (!win.isDestroyed() && !win.isMaximized() && !win.isFullScreen()) {
+      appStore.set('windowBounds', win.getBounds())
     }
   }
-  mainWindow.on('resize', saveBounds)
-  mainWindow.on('move', saveBounds)
+  const scheduleSaveBounds = (): void => {
+    if (boundsTimer) clearTimeout(boundsTimer)
+    boundsTimer = setTimeout(persistBoundsNow, 300)
+  }
+  win.on('resize', scheduleSaveBounds)
+  win.on('move', scheduleSaveBounds)
 
   // --- Minimize to tray (or hide on macOS Dock) instead of destroying window ---
-  mainWindow.on('close', (event) => {
+  win.on('close', (event) => {
+    persistBoundsNow()
     if (!isQuitting && (process.platform === 'darwin' || appStore.get('minimizeToTray'))) {
       event.preventDefault()
-      mainWindow.hide()
+      win.hide()
     }
   })
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalSafely(url, mainWindow)
+  win.on('closed', () => {
+    if (boundsTimer) {
+      clearTimeout(boundsTimer)
+      boundsTimer = null
+    }
+    if (mainWindow === win) {
+      mainWindow = null
+    }
+  })
+
+  attachWindowFullscreenListeners(win)
+
+  win.webContents.once('did-finish-load', () => {
+    const queued = pendingOpenPath ?? lmcPathFromArgv(process.argv)
+    pendingOpenPath = null
+    if (queued) deliverOpenPath(queued, win)
+  })
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafely(url, win)
     return { action: 'deny' }
   })
 
-  mainWindow.webContents.on(
+  win.webContents.on(
     'did-fail-load',
     (_event, errorCode, errorDescription, validatedURL) => {
       log.error(
@@ -138,25 +168,25 @@ function createWindow(): BrowserWindow {
       )
     },
   )
-  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+  win.webContents.on('render-process-gone', (_event, details) => {
     log.error(`[renderer] render-process-gone reason=${details.reason}`)
   })
-  mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+  win.webContents.on('preload-error', (_event, preloadPath, error) => {
     log.error(`[renderer] preload-error path=${preloadPath} error=${error.message}`)
   })
 
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-    mainWindow.webContents.openDevTools({ mode: 'detach' })
+    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    win.webContents.openDevTools({ mode: 'detach' })
   } else {
-    mainWindow.loadFile(join(__dirname, '../../dist/index.html'))
+    win.loadFile(join(__dirname, '../../dist/index.html'))
     if (isDebug) {
-      mainWindow.webContents.openDevTools({ mode: 'detach' })
+      win.webContents.openDevTools({ mode: 'detach' })
       log.info('[main] debug mode enabled — DevTools opened')
     }
   }
 
-  return mainWindow
+  return win
 }
 
 /** Path captured before the window exists; delivered once the renderer is up. */
@@ -227,19 +257,26 @@ app.whenReady().then(() => {
     `connect-src 'self' file: https://live-music-coder.pro https://api.github.com https://raw.githubusercontent.com https://*.githubusercontent.com ws://localhost:8080 ws://127.0.0.1:8080${devWsAllowance}; ` +
     "frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [desktopCsp],
-      },
-    })
-  })
-
   const devOrigin = process.env['ELECTRON_RENDERER_URL']
     ? new URL(process.env['ELECTRON_RENDERER_URL']).origin
     : null
   const rendererDir = join(__dirname, '../../dist')
+  const originConfig = { rendererDir, devOrigin }
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (!isOwnAppUrl(details.url, rendererDir, devOrigin)) {
+      callback({ responseHeaders: details.responseHeaders })
+      return
+    }
+    const headers: Record<string, string | string[]> = {}
+    for (const [k, v] of Object.entries(details.responseHeaders ?? {})) {
+      if (k.toLowerCase() !== 'content-security-policy') {
+        headers[k] = v
+      }
+    }
+    headers['Content-Security-Policy'] = [desktopCsp]
+    callback({ responseHeaders: headers })
+  })
 
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event, url) => {
@@ -260,31 +297,25 @@ app.whenReady().then(() => {
     return permission === 'midi' || permission === 'fullscreen'
   })
 
-  const mainWindow = createWindow()
+  mainWindow = createWindow()
 
-  mainWindow.webContents.once('did-finish-load', () => {
-    const queued = pendingOpenPath ?? lmcPathFromArgv(process.argv)
-    pendingOpenPath = null
-    if (queued) deliverOpenPath(queued, mainWindow)
-  })
+  registerAppHandlers(originConfig)
+  registerFileHandlers(getMainWindow, originConfig)
+  registerAudioHandlers(getMainWindow, originConfig)
+  registerGistHandlers(getMainWindow, originConfig)
+  registerWindowHandlers(getMainWindow, originConfig)
 
-  registerAppHandlers()
-  registerFileHandlers(mainWindow)
-  registerAudioHandlers(mainWindow)
-  registerGistHandlers(mainWindow)
-  registerWindowHandlers(mainWindow)
-
-  createMenu(mainWindow)
-  createTray(mainWindow)
+  createMenu(getMainWindow)
+  createTray(getMainWindow)
 
   if (app.isPackaged) {
-    initUpdater(mainWindow)
+    initUpdater(getMainWindow)
   }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
-    } else if (!mainWindow.isDestroyed()) {
+      mainWindow = createWindow()
+    } else if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show()
       mainWindow.focus()
     }

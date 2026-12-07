@@ -15,9 +15,10 @@ const ISSUES_URL = 'https://github.com/arnoldwender/wm-prototyp-live-music-coder
 /**
  * Helper: send a menu action to the renderer process.
  */
-function sendAction(mainWindow: BrowserWindow, action: string): void {
-  if (!mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('menu:action', action)
+function sendAction(getMainWindow: () => BrowserWindow | null, action: string): void {
+  const win = getMainWindow()
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('menu:action', action)
   }
 }
 
@@ -25,7 +26,7 @@ function sendAction(mainWindow: BrowserWindow, action: string): void {
  * Build and set the application menu.
  * All custom actions are forwarded to the renderer via 'menu:action' IPC.
  */
-export function createMenu(mainWindow: BrowserWindow): void {
+export function createMenu(getMainWindow: () => BrowserWindow | null): void {
   const isMac = process.platform === 'darwin'
 
   const template: MenuItemConstructorOptions[] = [
@@ -38,13 +39,13 @@ export function createMenu(mainWindow: BrowserWindow): void {
               { role: 'about' as const, label: 'About Live Music Coder' },
               {
                 label: 'Check for Updates...',
-                click: () => sendAction(mainWindow, 'check-updates'),
+                click: () => sendAction(getMainWindow, 'check-updates'),
               },
               { type: 'separator' as const },
               {
                 label: 'Settings',
                 accelerator: 'Cmd+,',
-                click: () => sendAction(mainWindow, 'open-settings'),
+                click: () => sendAction(getMainWindow, 'open-settings'),
               },
               { type: 'separator' as const },
               { role: 'hide' as const },
@@ -64,12 +65,12 @@ export function createMenu(mainWindow: BrowserWindow): void {
         {
           label: 'New Project',
           accelerator: 'CmdOrCtrl+N',
-          click: () => sendAction(mainWindow, 'new-project'),
+          click: () => sendAction(getMainWindow, 'new-project'),
         },
         {
           label: 'Open...',
           accelerator: 'CmdOrCtrl+O',
-          click: () => sendAction(mainWindow, 'open-project'),
+          click: () => sendAction(getMainWindow, 'open-project'),
         },
         {
           label: 'Open Recent',
@@ -85,18 +86,18 @@ export function createMenu(mainWindow: BrowserWindow): void {
         {
           label: 'Save',
           accelerator: 'CmdOrCtrl+S',
-          click: () => sendAction(mainWindow, 'save-project'),
+          click: () => sendAction(getMainWindow, 'save-project'),
         },
         {
           label: 'Save As...',
           accelerator: 'CmdOrCtrl+Shift+S',
-          click: () => sendAction(mainWindow, 'save-project-as'),
+          click: () => sendAction(getMainWindow, 'save-project-as'),
         },
         { type: 'separator' },
         {
           label: 'Export Audio...',
           accelerator: 'CmdOrCtrl+E',
-          click: () => sendAction(mainWindow, 'export-audio'),
+          click: () => sendAction(getMainWindow, 'export-audio'),
         },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
@@ -126,13 +127,16 @@ export function createMenu(mainWindow: BrowserWindow): void {
           label: 'Fullscreen',
           accelerator: 'F11',
           click: () => {
-            mainWindow.setFullScreen(!mainWindow.isFullScreen())
+            const win = getMainWindow()
+            if (win && !win.isDestroyed()) {
+              win.setFullScreen(!win.isFullScreen())
+            }
           },
         },
         {
           label: 'Zen Mode',
           accelerator: 'CmdOrCtrl+Shift+F',
-          click: () => sendAction(mainWindow, 'toggle-zen'),
+          click: () => sendAction(getMainWindow, 'toggle-zen'),
         },
         { type: 'separator' },
         {
@@ -140,12 +144,12 @@ export function createMenu(mainWindow: BrowserWindow): void {
           /* No accelerator. CmdOrCtrl+G is CodeMirror's find-next (searchKeymap
              Mod-g, live via src/lib/editor/setup.ts), and a menu accelerator is
              consumed before the web layer ever sees the key. */
-          click: () => sendAction(mainWindow, 'toggle-graph'),
+          click: () => sendAction(getMainWindow, 'toggle-graph'),
         },
         {
           label: 'Toggle Visualizers',
           accelerator: 'CmdOrCtrl+Shift+V',
-          click: () => sendAction(mainWindow, 'toggle-visualizers'),
+          click: () => sendAction(getMainWindow, 'toggle-visualizers'),
         },
         { type: 'separator' },
         { role: 'zoomIn' },
@@ -163,11 +167,11 @@ export function createMenu(mainWindow: BrowserWindow): void {
         {
           label: 'Documentation',
           accelerator: 'F1',
-          click: () => sendAction(mainWindow, 'open-docs'),
+          click: () => sendAction(getMainWindow, 'open-docs'),
         },
         {
           label: 'Keyboard Shortcuts',
-          click: () => sendAction(mainWindow, 'open-shortcuts'),
+          click: () => sendAction(getMainWindow, 'open-shortcuts'),
         },
         { type: 'separator' },
         {
@@ -179,7 +183,7 @@ export function createMenu(mainWindow: BrowserWindow): void {
         { type: 'separator' },
         {
           label: 'About Live Music Coder',
-          click: () => sendAction(mainWindow, 'open-about'),
+          click: () => sendAction(getMainWindow, 'open-about'),
         },
       ],
     },

@@ -16,6 +16,7 @@ import { AchievementToast } from '../components/molecules'
 import { readShareFromUrl } from '../lib/persistence/url'
 import type { UrlShareData } from '../lib/persistence/url'
 import { clearEphemeralWebToken } from '../lib/persistence/gist'
+import { isElectron } from '../lib/platform'
 import { DEFAULT_BPM, DEFAULT_ENGINE } from '../lib/constants'
 import { useAppStore } from '../lib/store'
 import { getOrchestrator } from '../lib/orchestrator'
@@ -75,7 +76,16 @@ function Editor() {
         /* External URL share — block execution and wipe ephemeral PAT until reviewed */
         clearEphemeralWebToken()
         setUntrustedCodePending(true)
-        window.location.hash = ''
+        if (isElectron) {
+          const cleanedHash = window.location.hash
+            .replace(/([#&?])code=[^&#]*(&|$)/, (_m, prefix: string, suffix: string) =>
+              suffix === '&' ? prefix : '',
+            )
+            .replace(/[?&]$/, '')
+          window.history.replaceState(null, '', cleanedHash || '#/editor')
+        } else {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+        }
       } else {
         setUntrustedCodePending(false)
       }

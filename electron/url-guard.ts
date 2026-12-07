@@ -38,7 +38,23 @@ export function isOwnAppUrl(
   return devOrigin !== null && url.origin === devOrigin
 }
 
-const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'http:', 'mailto:'])
+export interface SenderOriginConfig {
+  rendererDir: string
+  devOrigin: string | null
+}
+
+/** Verify an Electron IPC event came from our own renderer bundle or dev origin. */
+export function assertOwnIpcSender(
+  event: { senderFrame?: { url?: string } | null },
+  originConfig: SenderOriginConfig,
+): void {
+  const senderUrl = event.senderFrame?.url
+  if (!senderUrl || !isOwnAppUrl(senderUrl, originConfig.rendererDir, originConfig.devOrigin)) {
+    throw new Error('Blocked IPC call from untrusted sender frame')
+  }
+}
+
+const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'mailto:'])
 
 /**
  * Validate and rate-limit external URL launches from the renderer.

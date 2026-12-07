@@ -4,6 +4,7 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { encodeWav } from '../wav-encoder'
+import { assertOwnIpcSender, type SenderOriginConfig } from '../url-guard'
 
 /** 30 minutes of stereo float32 at 48 kHz — far beyond any plausible take. */
 const MAX_PCM_BYTES = 48_000 * 4 * 2 * 60 * 30
@@ -23,15 +24,19 @@ const MAX_SAMPLE_RATE = 384_000
  * the whole app, and a NaN or negative sampleRate throws ERR_OUT_OF_RANGE
  * inside writeUInt32LE.
  */
-export function registerAudioHandlers(mainWindow: BrowserWindow): void {
+export function registerAudioHandlers(
+  getMainWindow: () => BrowserWindow | null,
+  originConfig: SenderOriginConfig,
+): void {
   ipcMain.handle(
     'audio:export-wav',
     async (
-      _event,
+      event,
       buffer: ArrayBuffer,
       sampleRate: number,
       channels: number
     ) => {
+      assertOwnIpcSender(event, originConfig)
       if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0) {
         return { error: 'Invalid audio buffer' }
       }
@@ -50,9 +55,12 @@ export function registerAudioHandlers(mainWindow: BrowserWindow): void {
         return { error: 'Invalid channel count' }
       }
 
+      const win = getMainWindow()
+      if (!win || win.isDestroyed()) return null
+
       /* The dialog is also the rate limit: it is modal on the parent window, so
          a loop calling exportWav() cannot queue an unbounded stack of sheets. */
-      const result = await dialog.showSaveDialog(mainWindow, {
+      const result = await dialog.showSaveDialog(win, {
         title: 'Export Audio',
         defaultPath: 'recording.wav',
         filters: [{ name: 'WAV Audio', extensions: ['wav'] }],

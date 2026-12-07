@@ -3,7 +3,7 @@
 
 import { app } from 'electron'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 
 // --- Recent file entry ---
 interface RecentFile {
@@ -37,6 +37,72 @@ const DEFAULTS: AppPreferences = {
   encryptedGistToken: null,
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isValidBounds(value: unknown): value is WindowBounds {
+  if (!isPlainRecord(value)) return false
+  return (
+    typeof value.x === 'number' &&
+    Number.isFinite(value.x) &&
+    typeof value.y === 'number' &&
+    Number.isFinite(value.y) &&
+    typeof value.width === 'number' &&
+    Number.isFinite(value.width) &&
+    value.width >= 200 &&
+    typeof value.height === 'number' &&
+    Number.isFinite(value.height) &&
+    value.height >= 200
+  )
+}
+
+/** Parse and validate preferences JSON strictly, guarding against prototype pollution and corrupt fields. */
+export function parsePreferencesJson(raw: string): AppPreferences {
+  const parsed: unknown = JSON.parse(raw, (key, value) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      throw new Error(`Forbidden key in preferences: ${key}`)
+    }
+    return value
+  })
+  if (!isPlainRecord(parsed)) {
+    throw new Error('Preferences root must be a JSON object')
+  }
+
+  const recentFiles: RecentFile[] = Array.isArray(parsed.recentFiles)
+    ? parsed.recentFiles
+        .filter(
+          (entry): entry is RecentFile =>
+            isPlainRecord(entry) &&
+            typeof entry.path === 'string' &&
+            entry.path.length > 0 &&
+            typeof entry.name === 'string' &&
+            typeof entry.date === 'string',
+        )
+        .slice(0, 10)
+    : []
+
+  const windowBounds = isValidBounds(parsed.windowBounds) ? parsed.windowBounds : null
+  const minimizeToTray =
+    typeof parsed.minimizeToTray === 'boolean' ? parsed.minimizeToTray : DEFAULTS.minimizeToTray
+  const lastSavePath =
+    typeof parsed.lastSavePath === 'string' && parsed.lastSavePath.length > 0
+      ? parsed.lastSavePath
+      : null
+  const encryptedGistToken =
+    typeof parsed.encryptedGistToken === 'string' && parsed.encryptedGistToken.length > 0
+      ? parsed.encryptedGistToken
+      : null
+
+  return {
+    recentFiles,
+    windowBounds,
+    minimizeToTray,
+    lastSavePath,
+    encryptedGistToken,
+  }
+}
+
 /** Simple JSON-based preferences store — lazy-initialized after app ready */
 class PreferencesStore {
   private data: AppPreferences | null = null
@@ -45,7 +111,7 @@ class PreferencesStore {
   private init(): void {
     if (this.filePath) return
     const userDataPath = app.getPath('userData')
-    mkdirSync(userDataPath, { recursive: true })
+    mkdirSync(userDataPath, { recursive: true, mode: 0o700 })
     this.filePath = join(userDataPath, 'preferences.json')
     this.data = this.load()
   }
@@ -53,16 +119,26 @@ class PreferencesStore {
   private load(): AppPreferences {
     try {
       const raw = readFileSync(this.filePath!, 'utf-8')
-      return { ...DEFAULTS, ...JSON.parse(raw) }
-    } catch {
+      return parsePreferencesJson(raw)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code
+      if (code !== 'ENOENT') {
+        console.warn('[electron/store] Failed to load preferences, falling back to defaults:', err)
+      }
       return { ...DEFAULTS }
     }
   }
 
   private save(): void {
+    if (!this.filePath || !this.data) return
+    const tmpPath = `${this.filePath}.${process.pid}.tmp`
     try {
-      writeFileSync(this.filePath!, JSON.stringify(this.data, null, 2), 'utf-8')
-    } catch { /* ignore write errors */ }
+      writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), { encoding: 'utf-8', mode: 0o600 })
+      renameSync(tmpPath, this.filePath)
+      chmodSync(this.filePath, 0o600)
+    } catch (err) {
+      console.warn('[electron/store] Failed to save preferences:', err)
+    }
   }
 
   get<K extends keyof AppPreferences>(key: K): AppPreferences[K] {
@@ -79,6 +155,12 @@ class PreferencesStore {
 
 // --- Singleton store instance (lazy — safe to import before app.whenReady) ---
 export const appStore = new PreferencesStore()
+
+/** Reset internal singleton path/cache (for unit tests). */
+export function resetStoreForTest(): void {
+  ;(appStore as unknown as { data: AppPreferences | null; filePath: string | null }).data = null
+  ;(appStore as unknown as { data: AppPreferences | null; filePath: string | null }).filePath = null
+}
 
 /**
  * Add a file to the recent files list.
