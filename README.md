@@ -99,7 +99,7 @@ Or [try it in your browser](https://live-music-coder.pro) — no download requir
 
 **Clock Sync** — Multi-tab `BroadcastChannel` leader election with tempo sync (`applyLeaderBpm`), fractional cycle phase alignment, and transport stop sync across open tabs.
 
-**Synth Mode** — Virtual on-screen keyboard (2 octaves, QWERTY mapping, velocity from Y position) with oscillator selector (sine/sawtooth/square/triangle), SVG knob controls, and a real-time biquad filter with frequency response curve. Routes through the single shared `AudioContext` and `masterGain` (`window.__lmcPlayNote`) so live MIDI/Synth notes reach visualizers, master volume, and session recording.
+**Synth Mode** — Collapsible interactive synthesizer rack openable from the editor toolbar, on USB MIDI connection, or when `midikeys()` / `midin()` is present in code. Features an oscillator selector (sine/sawtooth/square/triangle + `supersaw`), a real-time biquad filter (LP/HP/BP/Notch with frequency response curve), a logarithmic ADSR envelope editor with SVG contour, a Web Audio effects rack (`room`, `delay`, `delaytime`, `chorus`, `shape` drive), a searchable 16-preset factory browser with custom `localStorage` presets (`lmc-synth-presets`), and a 2-octave QWERTY/velocity virtual keyboard. Plays through all `125` `FluidR3_GM` SoundFonts and `218` first-party Dirt-Samples banks on the shared `AudioContext` and `masterGain` with true note hold & ADSR release.
 
 **MIDI Panel** — Connected device list with hot-plug detection, live CC grid (one row per CC with name map, value bar, 0–127 readout), clear button, usage hints. Accessible via USB icon in sidebar.
 
