@@ -4,23 +4,36 @@
 /* Strudel editor — integrates @strudel/codemirror for slider widgets,
  * pattern highlighting, and full REPL features alongside custom CM6. */
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorView, Decoration, type DecorationSet, keymap } from '@codemirror/view';
 import { EditorState, StateField, StateEffect } from '@codemirror/state';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../lib/store';
 import { getBaseExtensions } from '../../lib/editor/setup';
 import { getEngineExtensions } from '../../lib/editor/extensions';
 import { resetStrudelTap } from '../../lib/audio/strudel-tap';
 import { toggleLayerMute, toggleLayerSolo } from '../../lib/audio/layer-mute';
 import { setStrudelCM, syncWidgetsAfterEval } from '../../lib/editor/inline-widgets';
+import {
+  applySynthParamToCode,
+  buildPresetCode,
+  codeHasMidiSynth,
+  extractSynthParams,
+  type SynthParams,
+} from '../../lib/synth/params';
+import {
+  loadSynthPanelCollapsed,
+  saveSynthPanelCollapsed,
+  type SynthPreset,
+} from '../../lib/synth/presets';
 import { Button, Tooltip } from '../atoms';
 import { ErrorBar } from '../molecules/ErrorBar';
 import SynthPanel from './SynthPanel';
 import type { StrudelReplInstance } from '../../types/strudel-repl';
 /* Side-effect import — registers window.__lmcPlayNote / __lmcSetOscillator */
 import '../../lib/midi/strudel-keys';
-import { Play, Square, Loader2, RotateCcw, Download, Piano, ChevronDown, PenLine, Volume2 } from 'lucide-react';
+import { Play, Square, Loader2, RotateCcw, Download, Piano, ChevronDown, PenLine, Volume2, Sliders } from 'lucide-react';
 
 /* Custom CM6 highlight system — marks code ranges that are currently sounding */
 const setHighlights = StateEffect.define<{ from: number; to: number }[]>();
@@ -73,34 +86,118 @@ export function StrudelEditor() {
   const activeFileCode = activeFile?.code;
   const activeFileEngine = activeFile?.engine;
 
-  /* Synth panel — oscillator type lives in the global store so it survives
-   * StrudelEditor unmount/remount and can be controlled from elsewhere. */
-  const synthOscillator = useAppStore((s) => s.synthOscillator);
-  const setSynthOscillator = useAppStore((s) => s.setSynthOscillator);
+  /* Synth panel — full parameters from global Zustand store */
+  const {
+    synthPanelOpen,
+    setSynthPanelOpen,
+    synthSound,
+    synthOscillator,
+    synthAttack,
+    synthDecay,
+    synthSustain,
+    synthRelease,
+    synthFilterType,
+    synthFilterCutoff,
+    synthFilterResonance,
+    synthRoom,
+    synthDelay,
+    synthDelayTime,
+    synthChorus,
+    synthDrive,
+    synthActivePresetId,
+    setSynthActivePresetId,
+    setSynthOscillator,
+    setSynthFilterCutoff,
+    setSynthFilterResonance,
+    updateSynthParams,
+  } = useAppStore(
+    useShallow((s) => ({
+      synthPanelOpen: s.synthPanelOpen,
+      setSynthPanelOpen: s.setSynthPanelOpen,
+      synthSound: s.synthSound,
+      synthOscillator: s.synthOscillator,
+      synthAttack: s.synthAttack,
+      synthDecay: s.synthDecay,
+      synthSustain: s.synthSustain,
+      synthRelease: s.synthRelease,
+      synthFilterType: s.synthFilterType,
+      synthFilterCutoff: s.synthFilterCutoff,
+      synthFilterResonance: s.synthFilterResonance,
+      synthRoom: s.synthRoom,
+      synthDelay: s.synthDelay,
+      synthDelayTime: s.synthDelayTime,
+      synthChorus: s.synthChorus,
+      synthDrive: s.synthDrive,
+      synthActivePresetId: s.synthActivePresetId,
+      setSynthActivePresetId: s.setSynthActivePresetId,
+      setSynthOscillator: s.setSynthOscillator,
+      setSynthFilterCutoff: s.setSynthFilterCutoff,
+      setSynthFilterResonance: s.setSynthFilterResonance,
+      updateSynthParams: s.updateSynthParams,
+    })),
+  );
 
-  /* Synth filter state — subscribed from the store so knob tweaks
-   * trigger a side-effect that configures the shared BiquadFilterNode
-   * in strudel-keys.ts via window.__lmcSetFilter. */
-  const synthFilterType = useAppStore((s) => s.synthFilterType);
-  const synthFilterCutoff = useAppStore((s) => s.synthFilterCutoff);
-  const synthFilterResonance = useAppStore((s) => s.synthFilterResonance);
-  const setSynthFilterType = useAppStore((s) => s.setSynthFilterType);
-  const setSynthFilterCutoff = useAppStore((s) => s.setSynthFilterCutoff);
-  const setSynthFilterResonance = useAppStore((s) => s.setSynthFilterResonance);
+  const synthParams: SynthParams = useMemo(() => ({
+    sound: synthSound,
+    oscillator: synthOscillator,
+    attack: synthAttack,
+    decay: synthDecay,
+    sustain: synthSustain,
+    release: synthRelease,
+    filterType: synthFilterType,
+    filterCutoff: synthFilterCutoff,
+    filterResonance: synthFilterResonance,
+    room: synthRoom,
+    delay: synthDelay,
+    delayTime: synthDelayTime,
+    chorus: synthChorus,
+    drive: synthDrive,
+  }), [
+    synthSound,
+    synthOscillator,
+    synthAttack,
+    synthDecay,
+    synthSustain,
+    synthRelease,
+    synthFilterType,
+    synthFilterCutoff,
+    synthFilterResonance,
+    synthRoom,
+    synthDelay,
+    synthDelayTime,
+    synthChorus,
+    synthDrive,
+  ]);
 
-  /* Map UI filter types to Web Audio BiquadFilterType strings */
+  const [synthCollapsed, setSynthCollapsed] = useState<boolean>(() => loadSynthPanelCollapsed());
+
+  /* Sync file code → synth params when switching tabs or loading code externally */
+  const lastExtractedFileRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const setFilter = (window as unknown as {
+    if (activeFileId === undefined || activeFileCode === undefined) return;
+    if (lastExtractedFileRef.current === activeFileId) return;
+    lastExtractedFileRef.current = activeFileId;
+    updateSynthParams(extractSynthParams(activeFileCode));
+  }, [activeFileId, activeFileCode, updateSynthParams]);
+
+  /* Sync oscillator, filter & ADSR/FX state to strudel-keys audio module */
+  useEffect(() => {
+    const win = window as unknown as {
+      __lmcSetOscillator?: (t: OscillatorType) => void;
       __lmcSetFilter?: (t: BiquadFilterType, hz: number, q: number) => void;
-    }).__lmcSetFilter;
-    if (!setFilter) return;
-    const biquadType: BiquadFilterType =
-      synthFilterType === 'lpf' ? 'lowpass'
-        : synthFilterType === 'hpf' ? 'highpass'
-        : synthFilterType === 'bpf' ? 'bandpass'
-        : 'notch';
-    setFilter(biquadType, synthFilterCutoff, synthFilterResonance);
-  }, [synthFilterType, synthFilterCutoff, synthFilterResonance]);
+    };
+    if (win.__lmcSetOscillator) {
+      win.__lmcSetOscillator(synthOscillator);
+    }
+    if (win.__lmcSetFilter) {
+      const biquadType: BiquadFilterType =
+        synthFilterType === 'lpf' ? 'lowpass'
+          : synthFilterType === 'hpf' ? 'highpass'
+          : synthFilterType === 'bpf' ? 'bandpass'
+          : 'notch';
+      win.__lmcSetFilter(biquadType, synthFilterCutoff, synthFilterResonance);
+    }
+  }, [synthOscillator, synthFilterType, synthFilterCutoff, synthFilterResonance]);
 
   /* Active notes shown on the on-screen keyboard.
    * Updated by lmc-midi-note events dispatched from strudel-keys.ts whenever
@@ -182,6 +279,65 @@ export function StrudelEditor() {
   const handleEvaluateRef = useRef<(() => Promise<void>) | null>(null);
   const [midiLearning, setMidiLearning] = useState(false);
   const midiMenuRef = useRef<HTMLDivElement>(null);
+
+  const hasMidiCode = useMemo(() => codeHasMidiSynth(activeFileCode ?? ''), [activeFileCode]);
+  const synthPanelVisible = midiConnected || synthPanelOpen || hasMidiCode;
+
+  const handleToggleSynthToolbar = useCallback(() => {
+    if (!synthPanelVisible || synthCollapsed) {
+      setSynthPanelOpen(true);
+      setSynthCollapsed(false);
+    } else {
+      setSynthPanelOpen(false);
+    }
+  }, [synthPanelVisible, synthCollapsed, setSynthPanelOpen]);
+
+  const handleToggleSynthCollapsed = useCallback(() => {
+    setSynthCollapsed((prev) => {
+      const next = !prev;
+      saveSynthPanelCollapsed(next);
+      return next;
+    });
+  }, []);
+
+  const handleSynthParamChange = useCallback(<K extends keyof SynthParams>(
+    key: K,
+    value: SynthParams[K],
+  ) => {
+    const patch = { [key]: value } as Partial<SynthParams>;
+    updateSynthParams(patch);
+    setSynthActivePresetId(null);
+
+    const view = viewRef.current;
+    if (!view || activeFileId === undefined) return;
+    const nextParams = { ...synthParams, ...patch };
+    if (key === 'oscillator') nextParams.sound = String(value);
+    const currentCode = view.state.doc.toString();
+    const updatedCode = applySynthParamToCode(currentCode, key, nextParams);
+    if (updatedCode !== currentCode) {
+      view.dispatch({ changes: { from: 0, to: currentCode.length, insert: updatedCode } });
+      updateFileCode(activeFileId, updatedCode);
+    }
+  }, [activeFileId, synthParams, updateFileCode, updateSynthParams, setSynthActivePresetId]);
+
+  const handleSelectPreset = useCallback((preset: SynthPreset) => {
+    updateSynthParams(preset.params);
+    setSynthActivePresetId(preset.id);
+    const view = viewRef.current;
+    if (!view || activeFileId === undefined) return;
+    const currentCode = view.state.doc.toString();
+    const useMidiKeys = midiConnected || codeHasMidiSynth(currentCode);
+    const nextCode = buildPresetCode(preset, useMidiKeys);
+    view.dispatch({ changes: { from: 0, to: currentCode.length, insert: nextCode } });
+    updateFileCode(activeFileId, nextCode);
+  }, [activeFileId, midiConnected, updateFileCode, updateSynthParams, setSynthActivePresetId]);
+
+  const handlePreviewPreset = useCallback((preset: SynthPreset) => {
+    updateSynthParams(preset.params);
+    setSynthActivePresetId(preset.id);
+    const play = (window as unknown as { __lmcPlayNote?: (n: number, v: number) => void }).__lmcPlayNote;
+    if (play) play(60, 0.75);
+  }, [updateSynthParams, setSynthActivePresetId]);
 
   /* Detect MIDI devices */
   useEffect(() => {
@@ -807,8 +963,8 @@ export function StrudelEditor() {
   }, [activeFile]);
 
   return (
-    <div className="flex flex-col h-full" style={{ backgroundColor: 'var(--color-bg)' }}>
-      <div className="flex items-center gap-2 shrink-0" style={{ padding: 'var(--space-1) var(--space-3)', backgroundColor: 'var(--color-bg-alt)', borderBottom: '1px solid var(--color-border)' }}>
+    <div className="flex flex-col h-full" style={{ backgroundColor: 'var(--color-bg)', minWidth: 0 }}>
+      <div className="flex flex-wrap items-center gap-2 shrink-0" style={{ padding: 'var(--space-1) var(--space-3)', backgroundColor: 'var(--color-bg-alt)', borderBottom: '1px solid var(--color-border)' }}>
         <Tooltip content="Evaluate & play (Ctrl+Enter)">
           <Button variant="ghost" onClick={handleEvaluate} disabled={!ready || evaluating} className="!py-0.5 !px-2 text-xs">
             {evaluating ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
@@ -1027,6 +1183,19 @@ export function StrudelEditor() {
           </div>
         )}
 
+        {/* Synth Mode toolbar toggle — lets any user open Synth Mode without hardware MIDI */}
+        <Tooltip content={t('synth.toggleTooltip')}>
+          <Button
+            variant="ghost"
+            onClick={handleToggleSynthToolbar}
+            aria-pressed={synthPanelVisible && !synthCollapsed}
+            className="!py-0.5 !px-2 text-xs"
+            style={synthPanelVisible && !synthCollapsed ? { color: 'var(--color-primary-ink)' } : undefined}
+          >
+            <Sliders size={12} /> {t('editor.synthMode')}
+          </Button>
+        </Tooltip>
+
         <span className="ml-auto flex items-center gap-1" style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', fontFamily: 'var(--font-family-mono)' }}>
           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: ready ? 'var(--color-success)' : 'var(--color-warning)' }} />
           {ready ? t('editor.ready') : t('editor.loading')}
@@ -1037,21 +1206,20 @@ export function StrudelEditor() {
         <div className="shrink-0" style={{ height: '3px', background: 'linear-gradient(90deg, var(--color-success), var(--color-primary), var(--color-success))', backgroundSize: '200% 100%', animation: 'playing-indicator 1.5s ease-in-out infinite' }} role="status" aria-label={t('editor.playing')} />
       )}
 
-      {/* Synth Panel — collapsible MIDI keyboard surface, only when MIDI is connected */}
+      {/* Synth Panel — collapsible interactive synth rack (toolbar, MIDI, or midikeys code) */}
       <SynthPanel
-        midiConnected={midiConnected}
+        visible={synthPanelVisible}
+        collapsed={synthCollapsed}
+        onToggleCollapsed={handleToggleSynthCollapsed}
         midiDeviceName={midiDeviceName}
         activeNotes={synthActiveNotes}
         onNoteOn={handleSynthNoteOn}
         onNoteOff={handleSynthNoteOff}
-        oscillator={synthOscillator}
-        onOscillatorChange={setSynthOscillator}
-        filterType={synthFilterType}
-        filterCutoff={synthFilterCutoff}
-        filterResonance={synthFilterResonance}
-        onFilterTypeChange={setSynthFilterType}
-        onFilterCutoffChange={setSynthFilterCutoff}
-        onFilterResonanceChange={setSynthFilterResonance}
+        params={synthParams}
+        onParamChange={handleSynthParamChange}
+        activePresetId={synthActivePresetId}
+        onSelectPreset={handleSelectPreset}
+        onPreviewPreset={handlePreviewPreset}
       />
 
       {/* Compose Mode indicator — visible when MIDI notes write to editor */}

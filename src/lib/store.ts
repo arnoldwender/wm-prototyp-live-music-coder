@@ -12,6 +12,14 @@ import type { PanelLayout, ProjectFile } from '../types/project'
 import { DEFAULT_BPM, MIN_BPM, MAX_BPM, DEFAULT_ENGINE, DEFAULT_LAYOUT } from './constants'
 import { safeJsonParse } from './persistence/local'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type EditorSettings } from './editor/settings'
+import {
+  clampSynthParams,
+  DEFAULT_SYNTH_PARAMS,
+  isBasicWaveform,
+  type SynthFilterKey,
+  type SynthParams,
+  type SynthWaveform,
+} from './synth/params'
 
 /** Toast data for achievement notifications */
 export interface ToastData {
@@ -126,18 +134,32 @@ interface AppState {
   settingsModalOpen: boolean
   setSettingsModalOpen: (open: boolean) => void
 
-  /* Synth panel — selected oscillator waveform for the on-screen MIDI keyboard */
-  synthOscillator: 'sine' | 'sawtooth' | 'square' | 'triangle'
-  setSynthOscillator: (type: 'sine' | 'sawtooth' | 'square' | 'triangle') => void
-
-  /* Synth filter — type + cutoff (Hz) + resonance (0-1) for the filter stage
-   * inserted between the oscillator and the destination in strudel-keys. */
-  synthFilterType: 'lpf' | 'hpf' | 'bpf' | 'notch'
+  /* Synth panel — full sound, oscillator, ADSR, filter, and effects state */
+  synthPanelOpen: boolean
+  setSynthPanelOpen: (open: boolean) => void
+  toggleSynthPanel: () => void
+  synthSound: string
+  synthOscillator: SynthWaveform
+  synthAttack: number
+  synthDecay: number
+  synthSustain: number
+  synthRelease: number
+  synthFilterType: SynthFilterKey
   synthFilterCutoff: number
   synthFilterResonance: number
-  setSynthFilterType: (type: 'lpf' | 'hpf' | 'bpf' | 'notch') => void
+  synthRoom: number
+  synthDelay: number
+  synthDelayTime: number
+  synthChorus: number
+  synthDrive: number
+  synthActivePresetId: string | null
+  setSynthActivePresetId: (id: string | null) => void
+  setSynthOscillator: (type: SynthWaveform) => void
+  setSynthFilterType: (type: SynthFilterKey) => void
   setSynthFilterCutoff: (hz: number) => void
   setSynthFilterResonance: (value: number) => void
+  updateSynthParams: (patch: Partial<SynthParams>) => void
+  resetSynthParams: () => void
 
   /* Detail panel — right collapsible sidebar */
   activeDetailSection: string | null
@@ -280,17 +302,100 @@ export const useAppStore = create<AppState>()((set, get) => ({
   settingsModalOpen: false,
   setSettingsModalOpen: (open: boolean) => set({ settingsModalOpen: open }),
 
-  /* Synth panel — defaults to sine, the most musical and forgiving waveform */
-  synthOscillator: 'sine',
-  setSynthOscillator: (type) => set({ synthOscillator: type }),
+  /* Synth panel — defaults to collapsed unless user toggles or connects MIDI */
+  synthPanelOpen: false,
+  setSynthPanelOpen: (open: boolean) => set({ synthPanelOpen: open }),
+  toggleSynthPanel: () => set((s) => ({ synthPanelOpen: !s.synthPanelOpen })),
+  synthSound: DEFAULT_SYNTH_PARAMS.sound,
+  synthOscillator: DEFAULT_SYNTH_PARAMS.oscillator,
+  synthAttack: DEFAULT_SYNTH_PARAMS.attack,
+  synthDecay: DEFAULT_SYNTH_PARAMS.decay,
+  synthSustain: DEFAULT_SYNTH_PARAMS.sustain,
+  synthRelease: DEFAULT_SYNTH_PARAMS.release,
+  synthFilterType: DEFAULT_SYNTH_PARAMS.filterType,
+  synthFilterCutoff: DEFAULT_SYNTH_PARAMS.filterCutoff,
+  synthFilterResonance: DEFAULT_SYNTH_PARAMS.filterResonance,
+  synthRoom: DEFAULT_SYNTH_PARAMS.room,
+  synthDelay: DEFAULT_SYNTH_PARAMS.delay,
+  synthDelayTime: DEFAULT_SYNTH_PARAMS.delayTime,
+  synthChorus: DEFAULT_SYNTH_PARAMS.chorus,
+  synthDrive: DEFAULT_SYNTH_PARAMS.drive,
+  synthActivePresetId: null,
+  setSynthActivePresetId: (id) => set({ synthActivePresetId: id }),
+  setSynthOscillator: (type) =>
+    set({
+      synthOscillator: type,
+      synthSound: type,
+      synthActivePresetId: null,
+    }),
 
   /* Synth filter defaults — LPF open at 2 kHz with a gentle touch of resonance */
-  synthFilterType: 'lpf',
-  synthFilterCutoff: 2000,
-  synthFilterResonance: 0.1,
   setSynthFilterType: (type) => set({ synthFilterType: type }),
-  setSynthFilterCutoff: (hz) => set({ synthFilterCutoff: hz }),
-  setSynthFilterResonance: (value) => set({ synthFilterResonance: value }),
+  setSynthFilterCutoff: (hz) =>
+    set({ synthFilterCutoff: clampSynthParams({ filterCutoff: hz }).filterCutoff }),
+  setSynthFilterResonance: (value) =>
+    set({ synthFilterResonance: clampSynthParams({ filterResonance: value }).filterResonance }),
+  updateSynthParams: (patch) =>
+    set((s) => {
+      const current: SynthParams = {
+        sound: s.synthSound,
+        oscillator: s.synthOscillator,
+        attack: s.synthAttack,
+        decay: s.synthDecay,
+        sustain: s.synthSustain,
+        release: s.synthRelease,
+        filterType: s.synthFilterType,
+        filterCutoff: s.synthFilterCutoff,
+        filterResonance: s.synthFilterResonance,
+        room: s.synthRoom,
+        delay: s.synthDelay,
+        delayTime: s.synthDelayTime,
+        chorus: s.synthChorus,
+        drive: s.synthDrive,
+      }
+      /* Keep sound & oscillator aligned when user switches oscillator directly */
+      const normalizedPatch: Partial<SynthParams> = { ...patch }
+      if (patch.oscillator && !patch.sound) {
+        normalizedPatch.sound = patch.oscillator
+      } else if (patch.sound && !patch.oscillator && isBasicWaveform(patch.sound)) {
+        normalizedPatch.oscillator = patch.sound
+      }
+      const next = clampSynthParams(normalizedPatch, current)
+      return {
+        synthSound: next.sound,
+        synthOscillator: next.oscillator,
+        synthAttack: next.attack,
+        synthDecay: next.decay,
+        synthSustain: next.sustain,
+        synthRelease: next.release,
+        synthFilterType: next.filterType,
+        synthFilterCutoff: next.filterCutoff,
+        synthFilterResonance: next.filterResonance,
+        synthRoom: next.room,
+        synthDelay: next.delay,
+        synthDelayTime: next.delayTime,
+        synthChorus: next.chorus,
+        synthDrive: next.drive,
+      }
+    }),
+  resetSynthParams: () =>
+    set({
+      synthSound: DEFAULT_SYNTH_PARAMS.sound,
+      synthOscillator: DEFAULT_SYNTH_PARAMS.oscillator,
+      synthAttack: DEFAULT_SYNTH_PARAMS.attack,
+      synthDecay: DEFAULT_SYNTH_PARAMS.decay,
+      synthSustain: DEFAULT_SYNTH_PARAMS.sustain,
+      synthRelease: DEFAULT_SYNTH_PARAMS.release,
+      synthFilterType: DEFAULT_SYNTH_PARAMS.filterType,
+      synthFilterCutoff: DEFAULT_SYNTH_PARAMS.filterCutoff,
+      synthFilterResonance: DEFAULT_SYNTH_PARAMS.filterResonance,
+      synthRoom: DEFAULT_SYNTH_PARAMS.room,
+      synthDelay: DEFAULT_SYNTH_PARAMS.delay,
+      synthDelayTime: DEFAULT_SYNTH_PARAMS.delayTime,
+      synthChorus: DEFAULT_SYNTH_PARAMS.chorus,
+      synthDrive: DEFAULT_SYNTH_PARAMS.drive,
+      synthActivePresetId: null,
+    }),
 
   activeDetailSection: 'samples',
   detailPanelWidth: 280,

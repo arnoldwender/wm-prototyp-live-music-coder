@@ -35,6 +35,7 @@ function OscillatorSelector({ value, onChange }: OscillatorSelectorProps) {
       aria-label="Oscillator waveform"
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: 'var(--space-2)',
         padding: 'var(--space-2)',
       }}
