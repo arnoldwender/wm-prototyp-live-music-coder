@@ -171,12 +171,6 @@
   "description": "Browser-based live coding music IDE. Write code, hear music instantly.",
   "overrides": {
     "ws": "^8.23.1",
-    "tar": "^8.1.5",
-    "@electron/universal": {
-      "minimatch": "^11.0.11"
-    },
-    "app-builder-lib": {
-      "minimatch": "^11.0.11"
-    }
+    "tar": "^8.1.5"
   }
 }
