@@ -13,6 +13,12 @@ Run `npx tsx scripts/sync-changelog.ts` to regenerate.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.4.1] - 2026-12-08
+
+### Security
+
+- **Desktop IPC and storage hardening, web security headers, WCAG 2.2 reflow fixes, and faster catalog pages** — Hardened the macOS Electron desktop app with atomic `0600` config storage and schema
+
 ## [1.4.0] - 2026-11-19
 
 ### Release
