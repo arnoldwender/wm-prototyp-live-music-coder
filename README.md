@@ -11,7 +11,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Live (web hardened 2026-12-07; signed/notarized macOS desktop `v1.4.0` `arm64` & `x64`, measured 2026-11-19) |
+| **Status** | Live (web hardened 2026-12-08; signed/notarized macOS desktop `v1.4.1` `arm64` & `x64`, built 2026-12-08) |
 | **Domain** | https://live-music-coder.pro |
 | **Stack** | React 19 · TypeScript 5.9 (`strict`) · Vite 8 · Tailwind CSS 4 · Electron 43 |
 | **Hosting & CI** | Netlify Edge (auto-deploy on `main`) · GitHub Actions (`.github/workflows/ci.yml`) · GitHub Releases (desktop) |
@@ -40,8 +40,8 @@
 
 | Platform | Architecture | Download |
 |----------|-------------|----------|
-| macOS | Apple Silicon (M1/M2/M3/M4, signed & notarized `v1.4.0`) | [Latest release](https://github.com/arnoldwender/wm-prototyp-live-music-coder/releases/latest) |
-| macOS | Intel (`x64`, signed & notarized `v1.4.0`) | [Latest release](https://github.com/arnoldwender/wm-prototyp-live-music-coder/releases/latest) |
+| macOS | Apple Silicon (M1/M2/M3/M4, signed & notarized `v1.4.1`) | [Latest release](https://github.com/arnoldwender/wm-prototyp-live-music-coder/releases/latest) |
+| macOS | Intel (`x64`, signed & notarized `v1.4.1`) | [Latest release](https://github.com/arnoldwender/wm-prototyp-live-music-coder/releases/latest) |
 
 Or [try it in your browser](https://live-music-coder.pro) — no download required.
 
