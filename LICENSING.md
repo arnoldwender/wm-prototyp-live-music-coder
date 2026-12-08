@@ -22,6 +22,9 @@ Files marked with `SPDX-License-Identifier: MIT` may be extracted and used under
 |--------|------|-------------|
 | Desktop Shell | `electron/` | Electron main process, preload, IPC handlers, encrypted `safeStorage` Gist store, updater, URL guard, WAV encoder, tray, menu |
 | Audio Architecture | `src/lib/audio/context.ts`, `analyzer.ts`, `recorder.ts`, `sample-import.ts` | Shared AudioContext, beat detection, recording, local sample import |
+| Synth Mode & Presets | `src/lib/synth/params.ts`, `presets.ts` | Synth parameter parser, bidirectional Strudel code sync, factory & user presets (`lmc-synth-presets`) |
+| Network Guards | `src/lib/network/save-data.ts` | Metered / `Save-Data` connection detector |
+| Editor MIDI & Synth Hooks | `src/lib/editor/useMidiDeviceProfile.ts`, `useSynthCodeSync.ts` | MIDI controller profile auto-loader & Zustand/CodeMirror synth sync hooks |
 | Engine Orchestrator | `src/lib/orchestrator/` | Multi-engine management, DAG audio graph |
 | Engine Adapters | `src/lib/engines/base.ts`, `tonejs.ts`, `webaudio.ts`, `midi.ts` | Tone.js, WebAudio, MIDI adapters |
 | Parser/Codegen | `src/lib/parser/`, `src/lib/codegen/` | Code-to-graph and graph-to-code |
@@ -49,7 +52,8 @@ These files integrate with `@strudel/*` packages or Strudel pattern/REPL structu
 | `src/lib/audio/fluidSoundfonts.ts` | First-party `FluidR3_GM` (MIT) SoundFont registry & loader for Strudel |
 | `src/lib/audio/layer-mute.ts` | Strudel `$:` layer solo/mute helpers |
 | `src/lib/midi/strudel-keys.ts` | Strudel MIDI keyboard (`midikeys` / `midin`) integration |
-| `src/lib/editor/extensions.ts`, `inline-widgets.ts` | Strudel CodeMirror extensions and inline widgets |
+| `src/lib/audio/synth-voice-engine.ts` | Polyphonic Web Audio synth voice engine integrating `@strudel/soundfonts` (`FluidR3_GM`) and first-party Dirt-Samples |
+| `src/lib/editor/extensions.ts`, `inline-widgets.ts`, `strudel-highlight.ts`, `useStrudelRepl.ts` | Strudel CodeMirror extensions, inline widgets, hap highlights, and REPL lifecycle hook |
 | `src/lib/visualizers/repl-source.ts`, `pianoroll.ts`, `punchcard.ts`, `spiral.ts`, `pitchwheel.ts` | Strudel REPL hap-driven Canvas 2D visualizers |
 | `src/components/organisms/StrudelEditor.tsx` | Strudel-specific CodeMirror UI |
 | `src/components/organisms/PianorollVisualizer.tsx`, `PunchcardVisualizer.tsx`, `SpiralVisualizer.tsx`, `PitchwheelVisualizer.tsx` | Strudel pattern visualizer organisms |
