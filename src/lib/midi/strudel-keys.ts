@@ -8,7 +8,15 @@
  * Pattern/Hap/TimeSpan from @strudel/web (same instance as the REPL).
  * This guarantees the pattern integrates with the REPL's scheduler. */
 
-import { getMasterGain, getSharedContext } from '../audio/context';
+import {
+  playSynthNote,
+  setVoiceFilter,
+  setVoiceOscillator,
+  setVoiceEngineParams,
+  stopAllSynthNotes,
+  stopSynthNote,
+} from '../audio/synth-voice-engine';
+import type { SynthParams } from '../synth/params';
 import type { StrudelHap, StrudelPattern, StrudelCcRef } from '../../types/strudel-repl';
 
 /** Buffered MIDI haps per device, keyed by device name/index */
@@ -17,118 +25,33 @@ const kHaps: Record<string, StrudelHap[]> = {};
 /** Per-note trigger timestamps to debounce controller/aftertouch bursts */
 const lastNoteTimestamps = new Map<string, number>();
 
-/* ── Shared OscillatorNode trigger ──
- *
- * Both the physical MIDI controller and the on-screen VirtualKeyboard
- * funnel notes through `playOscillatorNote`. It uses the app's single
- * master AudioContext and routes through `getMasterGain()`, so MIDI and
- * Synth notes obey master volume and feed visualizers + recording.
- * Exposed globally as `window.__lmcPlayNote` so the React tree can call
- * it without importing this module directly. */
-
-/** Currently selected oscillator type — settable from the synth UI */
-let currentOscillatorType: OscillatorType = 'sine';
-
-/* ── Synth filter state ──
- *
- * The SynthPanel FilterControl feeds into these three module-scoped values
- * via `setLmcFilter`. Each `playOscillatorNote` call reads them and inserts
- * a fresh BiquadFilterNode between the oscillator and the gain node, so
- * knob tweaks take effect on the very next note without needing to rebuild
- * the audio graph. */
-let currentFilterType: BiquadFilterType = 'lowpass';
-let currentFilterCutoff = 2000;
-/* Q ranges roughly 0.1 (neutral) to 20 (screaming) — our UI 0-1 maps here */
-let currentFilterResonance = 0.1;
-
-/** Return and resume the single shared AudioContext */
-function getActiveAudioCtx(): AudioContext {
-  const ctx = getSharedContext();
-  if (ctx.state === 'suspended') {
-    /* Fire and forget — resume() returns a promise but we don't need to await */
-    ctx.resume().catch(() => { /* may fail before user gesture */ });
-  }
-  return ctx;
-}
-
-/** Set the oscillator type used by `playOscillatorNote` (no fallback chain) */
 export function setLmcOscillatorType(type: OscillatorType): void {
-  currentOscillatorType = type;
+  setVoiceOscillator(type);
 }
 
-/**
- * Configure the biquad filter stage used by `playOscillatorNote`.
- *
- * @param type       - Web Audio BiquadFilterType ('lowpass', 'highpass', etc.)
- * @param cutoff     - Cutoff frequency in Hz (20–20000)
- * @param resonance  - UI resonance 0–1; mapped internally to a biquad Q value
- */
 export function setLmcFilter(
   type: BiquadFilterType,
   cutoff: number,
   resonance: number
 ): void {
-  currentFilterType = type;
-  currentFilterCutoff = Math.max(20, Math.min(20000, cutoff));
-  currentFilterResonance = Math.max(0, Math.min(1, resonance));
+  setVoiceFilter(type, cutoff, resonance);
 }
 
-/** Map a MIDI note number (0–127) to its concert frequency in Hz */
-function midiToFreq(note: number): number {
-  return 440 * Math.pow(2, (note - 69) / 12);
-}
-
-/**
- * Play a short note via OscillatorNode.
- *
- * @param midiNote  - MIDI note number 0–127
- * @param velocity  - 0–1 normalized velocity
- * @param oscType   - Optional waveform override; falls back to the value set
- *                    by `setLmcOscillatorType` (default: 'sine')
- */
 export function playOscillatorNote(
   midiNote: number,
-  velocity = 0.8, /* normalized 0..1; default forte for one-arg audition calls */
-  oscType?: OscillatorType
+  velocity = 0.8,
+  options?: OscillatorType | { oscType?: OscillatorType; hold?: boolean }
 ): void {
-  try {
-    const ac = getActiveAudioCtx();
-    const freq = midiToFreq(midiNote);
-    const vol = Math.max(0, Math.min(1, velocity));
-
-    const osc = ac.createOscillator();
-    osc.type = oscType ?? currentOscillatorType;
-    osc.frequency.value = freq;
-
-    const gainNode = ac.createGain();
-    /* Quick attack + 400ms exponential decay — matches the physical
-     * MIDI handler in customMidikeys for sonic consistency */
-    gainNode.gain.setValueAtTime(vol * 0.5, ac.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.4);
-
-    /* Biquad filter stage — configurable live via `setLmcFilter`.
-     * Created per-note so type/cutoff/resonance changes take effect
-     * on the next note played, without rebuilding the whole graph.
-     * UI resonance (0-1) maps to biquad Q (0.5-20) exponentially so
-     * the last bit of knob travel feels most expressive. */
-    const filter = ac.createBiquadFilter();
-    filter.type = currentFilterType;
-    filter.frequency.value = currentFilterCutoff;
-    filter.Q.value = 0.5 + currentFilterResonance * 19.5;
-
-    osc.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(getMasterGain());
-    osc.start(ac.currentTime);
-    osc.stop(ac.currentTime + 0.45);
-  } catch { /* audio failed — silently drop the note */ }
+  playSynthNote(midiNote, velocity, options);
 }
 
-/* Expose globally for the on-screen VirtualKeyboard.
- * The React tree imports nothing from this module — it just calls
- * `window.__lmcPlayNote(note, velocity)` after the synth UI fires. */
 if (typeof window !== 'undefined') {
   window.__lmcPlayNote = playOscillatorNote;
+  window.__lmcStopNote = stopSynthNote;
+  window.__lmcStopAllNotes = stopAllSynthNotes;
+  window.__lmcSetSynthParams = (patch: Record<string, unknown>) => {
+    setVoiceEngineParams(patch as Partial<SynthParams>);
+  };
   window.__lmcSetOscillator = setLmcOscillatorType;
   window.__lmcSetFilter = setLmcFilter;
 }
@@ -214,8 +137,9 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
       const isNoteOff = type === 8 || (type === 9 && velocity === 0);
       if (!isNoteOn && !isNoteOff) return;
 
-      /* Note-off → release visual key highlight */
+      /* Note-off → release voice envelope & visual key highlight */
       if (isNoteOff) {
+        stopSynthNote(note);
         window.dispatchEvent(new CustomEvent('lmc-midi-note', {
           detail: { note, on: false }
         }));
@@ -259,18 +183,9 @@ export async function customMidikeys(device: number | string = 0): Promise<(note
         hapValue, {}
       ));
 
-      /* IMMEDIATE TRIGGER: Always use OscillatorNode for guaranteed sound.
-       * The REPL evaluate path has too many failure modes:
-       * - "superpiano not found" (double superdough instance)
-       * - SyntaxError from effect extraction
-       * - Timing conflicts with the cyclist
-       *
-       * OscillatorNode is instant, reliable, and respects velocity.
-       * The user's .s("synth") choice maps to an oscillator type. */
-      /* Use shared playOscillatorNote — applies the current oscillator type and
-       * filter set via the SynthPanel UI (currentOscillatorType + filter state).
-       * This means the hardware knobs and the on-screen controls stay in sync. */
-      playOscillatorNote(midiNote, velocity / 127);
+      /* Use shared polyphonic synth voice engine with hold=true so held keys
+       * sustain cleanly until MIDI noteOff transitions to ADSR Release. */
+      playSynthNote(midiNote, velocity / 127, { hold: true });
 
       console.log(`[midikeys] PLAYED note=${midiNote} vel=${vel}`);
     }) as EventListener);

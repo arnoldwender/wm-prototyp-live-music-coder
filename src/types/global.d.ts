@@ -35,9 +35,15 @@ declare global {
     };
     /** Prevents double-patching console.log in ConsolePanel */
     __lmcConsolePatched?: boolean;
-    /** Play a single note — wired by PianorollVisualizer for pitch-drag audition
-     *  (called with just the note) and by VirtualKeyboard (note + velocity). */
-    __lmcPlayNote?: (midiNote: number, velocity?: number, oscType?: OscillatorType) => void;
+    /** Play/stop single synth notes — wired by PianorollVisualizer, VirtualKeyboard, and midikeys(). */
+    __lmcPlayNote?: (
+      midiNote: number,
+      velocity?: number,
+      options?: OscillatorType | { oscType?: OscillatorType; hold?: boolean },
+    ) => void;
+    __lmcStopNote?: (midiNote: number) => void;
+    __lmcStopAllNotes?: () => void;
+    __lmcSetSynthParams?: (patch: Record<string, unknown>) => void;
     __lmcSetOscillator?: (type: OscillatorType) => void;
     __lmcSetFilter?: (type: BiquadFilterType, cutoff: number, resonance: number) => void;
     __lmcMidiProfile?: string;
