@@ -28,6 +28,12 @@ export interface KnobProps {
   color?: string
   /** Visual size preset — sm=48 / md=64 / lg=80 */
   size?: 'sm' | 'md' | 'lg'
+  /** Optional custom formatter for nonlinear (e.g. logarithmic) scales */
+  formatDisplay?: (normValue: number) => {
+    text: string
+    unitText?: string
+    ariaNow?: number
+  }
   /** Change handler — receives the new normalized 0–1 value */
   onChange: (value: number) => void
 }
@@ -102,6 +108,7 @@ function Knob({
   defaultValue = 0.5,
   color = 'var(--color-primary)',
   size = 'md',
+  formatDisplay,
   onChange,
 }: KnobProps) {
   const px = SIZE_MAP[size]
@@ -245,10 +252,12 @@ function Knob({
 
   /* Derived visuals */
   const indicator = indicatorPos(cx, cy, r, value)
-  const displayValue = formatValue(value, min, max, unit)
-  const displayMin = min + (max - min) * 0
-  const displayMax = min + (max - min) * 1
-  const displayNow = min + (max - min) * value
+  const customDisplay = formatDisplay ? formatDisplay(value) : null
+  const displayValue = customDisplay ? customDisplay.text : formatValue(value, min, max, unit)
+  const effectiveUnit = customDisplay ? customDisplay.unitText : unit
+  const displayMin = min
+  const displayMax = max
+  const displayNow = customDisplay?.ariaNow ?? min + (max - min) * value
 
   return (
     <div
@@ -268,7 +277,7 @@ function Knob({
         aria-valuemin={displayMin}
         aria-valuemax={displayMax}
         aria-valuenow={displayNow}
-        aria-valuetext={`${displayValue}${unit ?? ''}`}
+        aria-valuetext={`${displayValue}${effectiveUnit ?? ''}`}
         tabIndex={0}
         width={px}
         height={px}
@@ -341,7 +350,7 @@ function Knob({
         }}
       >
         {displayValue}
-        {unit ? <span style={{ color: 'var(--color-text-muted)' }}>{unit}</span> : null}
+        {effectiveUnit ? <span style={{ color: 'var(--color-text-muted)' }}>{effectiveUnit}</span> : null}
       </div>
     </div>
   )

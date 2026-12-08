@@ -100,4 +100,25 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().streak.current).toBeGreaterThanOrEqual(1)
     expect(localStorage.getItem('lmc-streak')).not.toBeNull()
   })
+
+  it('toggles synthPanelOpen and clamps synth parameters cleanly', () => {
+    expect(useAppStore.getState().synthPanelOpen).toBe(false)
+    useAppStore.getState().toggleSynthPanel()
+    expect(useAppStore.getState().synthPanelOpen).toBe(true)
+
+    useAppStore.getState().updateSynthParams({
+      sound: 'gm_piano',
+      attack: 5,
+      room: 2,
+      filterCutoff: 40000,
+    })
+    expect(useAppStore.getState().synthSound).toBe('gm_piano')
+    expect(useAppStore.getState().synthAttack).toBe(2)
+    expect(useAppStore.getState().synthRoom).toBe(1)
+    expect(useAppStore.getState().synthFilterCutoff).toBe(20000)
+
+    useAppStore.getState().resetSynthParams()
+    expect(useAppStore.getState().synthSound).toBe('sine')
+    expect(useAppStore.getState().synthRoom).toBe(0)
+  })
 })

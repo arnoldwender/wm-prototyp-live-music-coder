@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MIT
    Copyright (c) 2026 Arnold Wender / Wender Media
    ──────────────────────────────────────────────────────────
-   SynthPanel organism — collapsible MIDI synth surface.
-   Composes OscillatorSelector + VirtualKeyboard. Renders
-   above the editor only when a MIDI device is connected
-   (visibility is governed by the parent). Persists the
-   collapsed state in localStorage.
+   SynthPanel organism — collapsible interactive synth rack.
+   Composes OscillatorSelector, FilterControl, ADSREnvelope,
+   EffectsRack, PresetBrowser, and VirtualKeyboard behind an
+   accessible tablist. Visible when a MIDI device connects,
+   code uses midikeys()/midin(), or the user toggles Synth Mode.
    ────────────────────────────────────────────────────────── */
 
 import { useCallback, useState } from 'react'
@@ -14,89 +14,89 @@ import { ChevronDown, ChevronUp, Piano } from 'lucide-react'
 import VirtualKeyboard from '../atoms/VirtualKeyboard'
 import OscillatorSelector from '../molecules/OscillatorSelector'
 import FilterControl, { type FilterType } from '../molecules/FilterControl'
-import type { WaveformType } from '../atoms/WaveformIcon'
+import ADSREnvelope from '../molecules/ADSREnvelope'
+import EffectsRack from '../molecules/EffectsRack'
+import PresetBrowser from '../molecules/PresetBrowser'
+import type { SynthParams } from '../../lib/synth/params'
+import {
+  loadSynthPanelCollapsed,
+  saveSynthPanelCollapsed,
+  type SynthPreset,
+} from '../../lib/synth/presets'
 
-interface SynthPanelProps {
-  /** Whether a MIDI input device is currently connected */
-  midiConnected: boolean
+type SynthTabId = 'osc-filter' | 'adsr' | 'effects' | 'presets'
+
+export interface SynthPanelProps {
+  /** Whether the panel is visible (MIDI connected, midikeys code, or toolbar toggle) */
+  visible?: boolean
+  /** Legacy prop alias kept for callers/tests passing midiConnected directly */
+  midiConnected?: boolean
   /** MIDI notes currently held — for visual key highlighting */
   activeNotes: number[]
   /** Note-on callback (forwarded to VirtualKeyboard) */
   onNoteOn: (note: number, velocity: number) => void
   /** Note-off callback (forwarded to VirtualKeyboard) */
   onNoteOff: (note: number) => void
-  /** Currently selected oscillator waveform */
-  oscillator: WaveformType
-  /** Oscillator change callback */
-  onOscillatorChange: (type: WaveformType) => void
-  /** Current filter topology */
-  filterType: FilterType
-  /** Current filter cutoff (Hz) */
-  filterCutoff: number
-  /** Current filter resonance (0-1) */
-  filterResonance: number
-  /** Filter topology change handler */
-  onFilterTypeChange: (type: FilterType) => void
-  /** Filter cutoff change handler — receives real Hz */
-  onFilterCutoffChange: (hz: number) => void
-  /** Filter resonance change handler */
-  onFilterResonanceChange: (value: number) => void
+  /** Complete unified synth parameters */
+  params: SynthParams
+  /** Unified parameter update handler */
+  onParamChange: <K extends keyof SynthParams>(key: K, value: SynthParams[K]) => void
+  /** Currently active preset id (if any) */
+  activePresetId?: string | null
+  /** Handler when user picks a factory or custom preset */
+  onSelectPreset: (preset: SynthPreset) => void
+  /** Optional handler to preview a preset sound without overwriting code */
+  onPreviewPreset?: (preset: SynthPreset) => void
   /** Optional MIDI device name to display in the header */
   midiDeviceName?: string
+  /** Externally controlled collapse state (falls back to internal localStorage-backed state) */
+  collapsed?: boolean
+  /** Optional collapse handler paired with controlled `collapsed` */
+  onToggleCollapsed?: () => void
 }
 
-/** localStorage key for persisting the collapsed state */
-const STORAGE_KEY = 'lmc-synth-panel-collapsed'
-
-/** Read the persisted collapsed state — defaults to collapsed on first load
- *  so the panel does not consume vertical space when MIDI first connects. */
-function loadCollapsed(): boolean {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    /* If never set, default to collapsed — user can expand when they want it */
-    return stored === null ? true : stored === 'true'
-  } catch {
-    return true
-  }
-}
-
-/** Persist collapsed state, swallowing storage errors */
-function saveCollapsed(value: boolean): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(value))
-  } catch { /* private mode / quota — ignore */ }
-}
+const SYNTH_TABS: readonly { id: SynthTabId; labelKey: string }[] = [
+  { id: 'osc-filter', labelKey: 'synth.tabOscFilter' },
+  { id: 'adsr', labelKey: 'synth.tabAdsr' },
+  { id: 'effects', labelKey: 'synth.tabEffects' },
+  { id: 'presets', labelKey: 'synth.tabPresets' },
+]
 
 function SynthPanel({
+  visible,
   midiConnected,
   activeNotes,
   onNoteOn,
   onNoteOff,
-  oscillator,
-  onOscillatorChange,
-  filterType,
-  filterCutoff,
-  filterResonance,
-  onFilterTypeChange,
-  onFilterCutoffChange,
-  onFilterResonanceChange,
+  params,
+  onParamChange,
+  activePresetId,
+  onSelectPreset,
+  onPreviewPreset,
   midiDeviceName,
+  collapsed: controlledCollapsed,
+  onToggleCollapsed,
 }: SynthPanelProps) {
   const { t } = useTranslation()
-  const [collapsed, setCollapsed] = useState<boolean>(() => loadCollapsed())
+  const [internalCollapsed, setInternalCollapsed] = useState<boolean>(() => loadSynthPanelCollapsed())
+  const [activeTab, setActiveTab] = useState<SynthTabId>('osc-filter')
 
-  /* Header toggle — persists only on explicit user interaction */
+  const isCollapsed = controlledCollapsed ?? internalCollapsed
+
   const toggleCollapsed = useCallback(() => {
-    setCollapsed((c) => {
+    if (onToggleCollapsed) {
+      onToggleCollapsed()
+      return
+    }
+    setInternalCollapsed((c) => {
       const next = !c
-      saveCollapsed(next)
+      saveSynthPanelCollapsed(next)
       return next
     })
-  }, [])
+  }, [onToggleCollapsed])
 
-  /* Don't render anything if no MIDI device is connected — parent gates this
-   * but we double-check so the panel is safe to drop into any layout. */
-  if (!midiConnected) return null
+  const shouldRender = visible ?? midiConnected ?? false
+  if (!shouldRender) return null
 
   return (
     <section
@@ -106,23 +106,31 @@ function SynthPanel({
         backgroundColor: 'var(--color-bg-alt)',
         borderTop: '1px solid var(--color-border)',
         borderBottom: '1px solid var(--color-border)',
+        minWidth: 0,
       }}
     >
       {/* ── Header — entire bar is the collapse toggle ── */}
       <header
         role="button"
         tabIndex={0}
-        aria-expanded={collapsed ? 'false' : 'true'}
-        aria-label={collapsed ? t('editor.expand') : t('editor.collapse')}
+        aria-expanded={isCollapsed ? 'false' : 'true'}
+        aria-label={isCollapsed ? t('editor.expand') : t('editor.collapse')}
         onClick={toggleCollapsed}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCollapsed()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            toggleCollapsed()
+          }
+        }}
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 'var(--space-2)',
           padding: 'var(--space-2) var(--space-3)',
           cursor: 'pointer',
           userSelect: 'none',
+          minWidth: 0,
         }}
       >
         <Piano size={13} style={{ color: 'var(--color-success)', flexShrink: 0 }} aria-hidden="true" />
@@ -140,6 +148,25 @@ function SynthPanel({
           {t('editor.synthMode')}
         </span>
 
+        {/* Active sound voice badge */}
+        <span
+          style={{
+            fontSize: 'var(--font-size-2xs)',
+            fontFamily: 'var(--font-family-mono)',
+            color: 'var(--color-primary-ink)',
+            backgroundColor: 'var(--color-primary-wash)',
+            border: '1px solid var(--color-primary-dim)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '0 var(--space-2)',
+            maxWidth: 'calc(var(--space-16) * 2)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {params.sound}
+        </span>
+
         {midiDeviceName && (
           <span
             style={{
@@ -149,21 +176,20 @@ function SynthPanel({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              maxWidth: '180px',
+              maxWidth: 'calc(var(--space-16) * 2)',
             }}
           >
             — {midiDeviceName}
           </span>
         )}
 
-        {/* Chevron pushed to the right — visually communicates toggle */}
         <span style={{ marginLeft: 'auto', color: 'var(--color-text-muted)', display: 'flex' }}>
-          {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          {isCollapsed ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
         </span>
       </header>
 
       {/* ── Body — only rendered when expanded ── */}
-      {!collapsed && (
+      {!isCollapsed && (
         <div
           style={{
             display: 'flex',
@@ -171,47 +197,132 @@ function SynthPanel({
             gap: 'var(--space-2)',
             padding: 'var(--space-2) var(--space-3) var(--space-3)',
             borderTop: '1px solid var(--color-border)',
+            minWidth: 0,
           }}
         >
-          {/* Oscillator selector row */}
-          <div>
-            <div
-              style={{
-                fontSize: 'var(--font-size-xs)',
-                color: 'var(--color-text-muted)',
-                marginBottom: 'var(--space-1)',
-                fontFamily: 'var(--font-family-sans)',
-              }}
-            >
-              {t('editor.oscillator')}
-            </div>
-            <OscillatorSelector value={oscillator} onChange={onOscillatorChange} />
+          {/* Module tabs */}
+          <div
+            role="tablist"
+            aria-label={t('editor.synthMode')}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 'var(--space-1)',
+              borderBottom: '1px solid var(--color-border-dim)',
+              paddingBottom: 'var(--space-2)',
+            }}
+          >
+            {SYNTH_TABS.map((tab) => {
+              const selected = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected ? 'true' : 'false'}
+                  onClick={() => setActiveTab(tab.id)}
+                  style={{
+                    padding: 'var(--space-1) var(--space-3)',
+                    backgroundColor: selected ? 'var(--color-primary)' : 'transparent',
+                    color: selected ? 'var(--color-on-accent)' : 'var(--color-text-secondary)',
+                    border: '1px solid',
+                    borderColor: selected ? 'var(--color-primary)' : 'var(--color-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: 'var(--font-size-xs)',
+                    fontFamily: 'var(--font-family-mono)',
+                    fontWeight: selected ? 'var(--font-weight-semibold)' : 'var(--font-weight-normal)',
+                    cursor: 'pointer',
+                    transition: 'var(--transition-fast)',
+                  }}
+                >
+                  {t(tab.labelKey)}
+                </button>
+              )
+            })}
           </div>
 
-          {/* Filter — cutoff / resonance / type + frequency response curve */}
-          <div>
-            <div
-              style={{
-                fontSize: 'var(--font-size-xs)',
-                color: 'var(--color-text-muted)',
-                marginBottom: 'var(--space-1)',
-                fontFamily: 'var(--font-family-sans)',
-              }}
-            >
-              Filter
+          {/* Active module surface */}
+          {activeTab === 'osc-filter' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', minWidth: 0 }}>
+              <div>
+                <div
+                  style={{
+                    fontSize: 'var(--font-size-xs)',
+                    color: 'var(--color-text-muted)',
+                    marginBottom: 'var(--space-1)',
+                    fontFamily: 'var(--font-family-sans)',
+                  }}
+                >
+                  {t('editor.oscillator')}
+                </div>
+                <OscillatorSelector
+                  value={params.oscillator}
+                  onChange={(osc) => onParamChange('oscillator', osc)}
+                />
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    fontSize: 'var(--font-size-xs)',
+                    color: 'var(--color-text-muted)',
+                    marginBottom: 'var(--space-1)',
+                    fontFamily: 'var(--font-family-sans)',
+                  }}
+                >
+                  {t('synth.filter')}
+                </div>
+                <FilterControl
+                  type={params.filterType as FilterType}
+                  cutoff={params.filterCutoff}
+                  resonance={params.filterResonance}
+                  onTypeChange={(ft) => onParamChange('filterType', ft)}
+                  onCutoffChange={(hz) => onParamChange('filterCutoff', hz)}
+                  onResonanceChange={(res) => onParamChange('filterResonance', res)}
+                />
+              </div>
             </div>
-            <FilterControl
-              type={filterType}
-              cutoff={filterCutoff}
-              resonance={filterResonance}
-              onTypeChange={onFilterTypeChange}
-              onCutoffChange={onFilterCutoffChange}
-              onResonanceChange={onFilterResonanceChange}
+          )}
+
+          {activeTab === 'adsr' && (
+            <ADSREnvelope
+              attack={params.attack}
+              decay={params.decay}
+              sustain={params.sustain}
+              release={params.release}
+              onAttackChange={(v) => onParamChange('attack', v)}
+              onDecayChange={(v) => onParamChange('decay', v)}
+              onSustainChange={(v) => onParamChange('sustain', v)}
+              onReleaseChange={(v) => onParamChange('release', v)}
             />
-          </div>
+          )}
 
-          {/* Virtual keyboard */}
-          <div>
+          {activeTab === 'effects' && (
+            <EffectsRack
+              room={params.room}
+              delay={params.delay}
+              delayTime={params.delayTime}
+              chorus={params.chorus}
+              drive={params.drive}
+              onRoomChange={(v) => onParamChange('room', v)}
+              onDelayChange={(v) => onParamChange('delay', v)}
+              onDelayTimeChange={(v) => onParamChange('delayTime', v)}
+              onChorusChange={(v) => onParamChange('chorus', v)}
+              onDriveChange={(v) => onParamChange('drive', v)}
+            />
+          )}
+
+          {activeTab === 'presets' && (
+            <PresetBrowser
+              activePresetId={activePresetId}
+              currentParams={params}
+              onSelectPreset={onSelectPreset}
+              onPreviewPreset={onPreviewPreset}
+            />
+          )}
+
+          {/* Virtual keyboard — always available beneath the active rack tab */}
+          <div style={{ minWidth: 0 }}>
             <div
               style={{
                 fontSize: 'var(--font-size-xs)',
@@ -222,7 +333,7 @@ function SynthPanel({
             >
               {t('editor.virtualKeyboard')}
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
               <VirtualKeyboard
                 activeNotes={activeNotes}
                 onNoteOn={onNoteOn}
