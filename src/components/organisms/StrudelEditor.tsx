@@ -180,47 +180,42 @@ export function StrudelEditor() {
     updateSynthParams(extractSynthParams(activeFileCode));
   }, [activeFileId, activeFileCode, updateSynthParams]);
 
-  /* Sync oscillator, filter & ADSR/FX state to strudel-keys audio module */
+  /* Sync full synthParams (sound, oscillator, ADSR, filter, FX) to voice engine */
   useEffect(() => {
-    const win = window as unknown as {
-      __lmcSetOscillator?: (t: OscillatorType) => void;
-      __lmcSetFilter?: (t: BiquadFilterType, hz: number, q: number) => void;
-    };
-    if (win.__lmcSetOscillator) {
-      win.__lmcSetOscillator(synthOscillator);
-    }
-    if (win.__lmcSetFilter) {
-      const biquadType: BiquadFilterType =
-        synthFilterType === 'lpf' ? 'lowpass'
-          : synthFilterType === 'hpf' ? 'highpass'
-          : synthFilterType === 'bpf' ? 'bandpass'
-          : 'notch';
-      win.__lmcSetFilter(biquadType, synthFilterCutoff, synthFilterResonance);
-    }
-  }, [synthOscillator, synthFilterType, synthFilterCutoff, synthFilterResonance]);
+    window.__lmcSetSynthParams?.(synthParams as unknown as Record<string, unknown>);
+  }, [synthParams]);
 
   /* Active notes shown on the on-screen keyboard.
    * Updated by lmc-midi-note events dispatched from strudel-keys.ts whenever
-   * a physical MIDI key is pressed / released. Auto-cleared after 450ms on
-   * note-on so they always release even if note-off never arrives. */
+   * a physical MIDI key is pressed / released. Auto-cleared after 8000ms only
+   * as a stuck-note safety fallback if a MIDI note-off never arrives. */
   const [synthActiveNotes, setSynthActiveNotes] = useState<number[]>([]);
 
   useEffect(() => {
+    const timers = new Map<number, ReturnType<typeof setTimeout>>();
     const handleNote = (e: Event) => {
       const { note, on } = (e as CustomEvent<{ note: number; on: boolean }>).detail;
+      const existingTimer = timers.get(note);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        timers.delete(note);
+      }
       setSynthActiveNotes(prev =>
         on ? [...prev.filter(n => n !== note), note] : prev.filter(n => n !== note)
       );
-      /* Auto-release after 450ms — matches OscillatorNode decay so the key
-       * doesn't stay lit if a note-off message never arrives. */
       if (on) {
-        setTimeout(() => {
+        timers.set(note, setTimeout(() => {
+          timers.delete(note);
           setSynthActiveNotes(prev => prev.filter(n => n !== note));
-        }, 450);
+        }, 8000));
       }
     };
     window.addEventListener('lmc-midi-note', handleNote);
-    return () => window.removeEventListener('lmc-midi-note', handleNote);
+    return () => {
+      window.removeEventListener('lmc-midi-note', handleNote);
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
   }, []);
 
   /* Map hardware CC knobs to synth UI controls.
@@ -247,19 +242,16 @@ export function StrudelEditor() {
     return () => window.removeEventListener('lmc-midi-cc', handleCc);
   }, [setSynthFilterCutoff, setSynthFilterResonance, setSynthOscillator]);
 
-  /* Forward synth panel notes to the shared OscillatorNode trigger. The
-   * window.__lmcPlayNote handle is registered by strudel-keys.ts on load. */
+  /* Forward synth panel notes with hold=true so VirtualKeyboard sustains until release */
   const handleSynthNoteOn = useCallback((note: number, velocity: number) => {
-    /* Sync the selected oscillator type before playing — strudel-keys.ts
-     * stores it in module state so the call site doesn't need to pass it. */
-    const setOsc = (window as unknown as { __lmcSetOscillator?: (t: OscillatorType) => void }).__lmcSetOscillator;
-    if (setOsc) setOsc(synthOscillator);
-    const play = (window as unknown as { __lmcPlayNote?: (n: number, v: number) => void }).__lmcPlayNote;
-    if (play) play(note, velocity);
-  }, [synthOscillator]);
+    window.__lmcSetSynthParams?.(synthParams as unknown as Record<string, unknown>);
+    window.__lmcPlayNote?.(note, velocity, { hold: true });
+  }, [synthParams]);
 
-  /* No-op note-off — OscillatorNode self-decays in 400ms, no release needed */
-  const handleSynthNoteOff = useCallback((_note: number) => { /* noop */ }, []);
+  /* Trigger ADSR Release phase when virtual key is released */
+  const handleSynthNoteOff = useCallback((note: number) => {
+    window.__lmcStopNote?.(note);
+  }, []);
 
   /* Editor settings from Zustand — triggers CM6 rebuild when changed */
   const editorTheme = useAppStore((s) => s.editorTheme);
