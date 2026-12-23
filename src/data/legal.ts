@@ -12,7 +12,7 @@ Franckestra&szlig;e 3a<br />
 06110 Halle</p>
 
 <h2>Kontakt</h2>
-<p>Telefon: 0345-68676857<br />
+<p>Telefon: 0151-41932856<br />
 E-Mail: info@wendermedia.com</p>
 
 <h2>Umsatzsteuer-ID</h2>
@@ -30,10 +30,8 @@ Franckestra&szlig;e 3a<br />
 <h2>Zentrale Kontaktstelle nach dem Digital Services Act - DSA (Verordnung (EU) 2022/2065)</h2>
 <p>Unsere zentrale Kontaktstelle f&uuml;r Nutzer und Beh&ouml;rden nach Art. 11, 12 DSA erreichen Sie wie folgt:</p>
 <p>E-Mail: info@wendermedia.com<br />
-Telefon: 0345-6867-6857
+Telefon: 0151-4193-2856
 </p>
-<p>Sonstige Kontaktwege:<br />
-0151-4193-2856</p>
 <p>Die für den Kontakt zur Verf&uuml;gung stehenden Sprachen sind: Deutsch, Englisch, Spanisch.</p>`;
 
 export const DATENSCHUTZ_HTML = `
@@ -59,7 +57,7 @@ Arnold Wender<br />
 Franckestra&szlig;e 3a<br />
 D-06110 Halle</p>
 
-<p>Telefon: 0345-68676857<br />
+<p>Telefon: 0151-41932856<br />
 E-Mail: info@wendermedia.com</p>
  <p>Verantwortliche Stelle ist die nat&uuml;rliche oder juristische Person, die allein oder gemeinsam mit anderen &uuml;ber die Zwecke und Mittel der Verarbeitung von personenbezogenen Daten (z.&nbsp;B. Namen, E-Mail-Adressen o. &Auml;.) entscheidet.</p>
 
